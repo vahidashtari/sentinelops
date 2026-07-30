@@ -6,7 +6,8 @@ opens or resolves incidents based on consecutive failures and recoveries.
 
 ## Project status
 
-The project is currently in the architecture and MVP definition phase.
+The MVP architecture is defined. The FastAPI service now exposes a tested
+`GET /health` endpoint, and database integration is the next delivery stage.
 
 ## MVP goals
 
@@ -48,3 +49,7 @@ sentinelops/
 See [docs/architecture.md](docs/architecture.md) for responsibilities, data
 flow, and the planned evolution of the system.
 
+## Start the API
+
+Development commands and the current API contract are documented in
+[apps/api/README.md](apps/api/README.md).
