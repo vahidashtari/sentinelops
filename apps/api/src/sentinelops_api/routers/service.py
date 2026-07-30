@@ -1,11 +1,12 @@
+import uuid
 from collections.abc import Sequence
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from sentinelops_api.dependencies import ServiceRepositoryDependency
 from sentinelops_api.exceptions import ServiceAlreadyExistsError
 from sentinelops_api.models import Service
-from sentinelops_api.schemas import ServiceCreate, ServiceRead
+from sentinelops_api.schemas import ServiceCreate, ServiceRead, ServiceUpdate
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -38,3 +39,63 @@ async def list_services(
     repository: ServiceRepositoryDependency,
 ) -> Sequence[Service]:
     return await repository.list_all()
+
+
+@router.get(
+    "/{service_id}",
+    response_model=ServiceRead,
+    summary="Get a monitored service",
+)
+async def get_service(
+    service_id: uuid.UUID,
+    repository: ServiceRepositoryDependency,
+) -> Service:
+    return await _get_service_or_404(service_id, repository)
+
+
+@router.patch(
+    "/{service_id}",
+    response_model=ServiceRead,
+    summary="Update a monitored service",
+)
+async def update_service(
+    service_id: uuid.UUID,
+    payload: ServiceUpdate,
+    repository: ServiceRepositoryDependency,
+) -> Service:
+    service = await _get_service_or_404(service_id, repository)
+
+    try:
+        return await repository.update(service, payload)
+    except ServiceAlreadyExistsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error),
+        ) from error
+
+
+@router.delete(
+    "/{service_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a monitored service",
+)
+async def delete_service(
+    service_id: uuid.UUID,
+    repository: ServiceRepositoryDependency,
+) -> Response:
+    service = await _get_service_or_404(service_id, repository)
+    await repository.delete(service)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _get_service_or_404(
+    service_id: uuid.UUID,
+    repository: ServiceRepositoryDependency,
+) -> Service:
+    service = await repository.get_by_id(service_id)
+    if service is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Service not found.",
+        )
+    return service

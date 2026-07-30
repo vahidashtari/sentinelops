@@ -7,8 +7,9 @@ opens or resolves incidents based on consecutive failures and recoveries.
 ## Project status
 
 The MVP architecture is defined. The FastAPI service exposes tested endpoints
-for readiness, registering monitored services, and listing them. PostgreSQL is
-the source of truth and its schema is managed through Alembic migrations.
+for readiness and complete monitored-service management, including partial
+updates and pause or resume behavior. PostgreSQL is the source of truth and its
+schema is managed through Alembic migrations.
 
 ## MVP goals
 

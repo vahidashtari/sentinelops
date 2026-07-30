@@ -1,8 +1,15 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 ServiceName = Annotated[
     str,
@@ -13,9 +20,32 @@ ServiceName = Annotated[
 class ServiceCreate(BaseModel):
     """Validated input for registering a monitored service."""
 
+    model_config = ConfigDict(extra="forbid")
+
     name: ServiceName
-    url: AnyHttpUrl
+    url: AnyHttpUrl = Field(max_length=2048)
     check_interval_seconds: int = Field(default=60, ge=10, le=86_400)
+
+
+class ServiceUpdate(BaseModel):
+    """Validated partial update for a monitored service."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: ServiceName | None = None
+    url: AnyHttpUrl | None = Field(default=None, max_length=2048)
+    check_interval_seconds: int | None = Field(default=None, ge=10, le=86_400)
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def require_non_null_update(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Updated fields cannot be null.")
+
+        return self
 
 
 class ServiceRead(BaseModel):

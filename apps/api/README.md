@@ -113,6 +113,28 @@ Returns all registered services in creation order.
 curl http://127.0.0.1:8000/services
 ```
 
+### `GET /services/{service_id}`
+
+Returns one service by UUID. An unknown UUID returns `404 Not Found`.
+
+### `PATCH /services/{service_id}`
+
+Updates only the supplied fields. For example, pause a service without changing
+its name, URL, or interval:
+
+```bash
+curl -X PATCH http://127.0.0.1:8000/services/SERVICE_UUID \
+  -H "Content-Type: application/json" \
+  -d '{"is_active": false}'
+```
+
+Empty updates, `null` values, and unknown fields are rejected.
+
+### `DELETE /services/{service_id}`
+
+Deletes one service and returns `204 No Content`. An unknown UUID returns `404
+Not Found`.
+
 ## Application layers
 
 - Pydantic schemas validate HTTP input and define public responses.

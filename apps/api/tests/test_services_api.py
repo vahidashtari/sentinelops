@@ -36,6 +36,25 @@ def client(tmp_path) -> Iterator[TestClient]:
     asyncio.run(test_engine.dispose())
 
 
+def create_service(
+    client: TestClient,
+    *,
+    name: str = "Example API",
+    url: str = "https://example.com",
+    check_interval_seconds: int = 30,
+) -> dict:
+    response = client.post(
+        "/services",
+        json={
+            "name": name,
+            "url": url,
+            "check_interval_seconds": check_interval_seconds,
+        },
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
 def test_list_services_is_empty_initially(client: TestClient) -> None:
     response = client.get("/services")
 
@@ -44,17 +63,7 @@ def test_list_services_is_empty_initially(client: TestClient) -> None:
 
 
 def test_create_and_list_service(client: TestClient) -> None:
-    create_response = client.post(
-        "/services",
-        json={
-            "name": "Example API",
-            "url": "https://example.com",
-            "check_interval_seconds": 30,
-        },
-    )
-
-    assert create_response.status_code == 201
-    created_service = create_response.json()
+    created_service = create_service(client)
     assert uuid.UUID(created_service["id"])
     assert created_service["name"] == "Example API"
     assert created_service["url"] == "https://example.com/"
@@ -94,3 +103,86 @@ def test_create_service_rejects_duplicate_name(client: TestClient) -> None:
     assert duplicate_response.json() == {
         "detail": "A service named 'Duplicate API' already exists."
     }
+
+
+def test_get_service_by_id(client: TestClient) -> None:
+    created_service = create_service(client)
+
+    response = client.get(f"/services/{created_service['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created_service
+
+
+def test_get_service_returns_not_found(client: TestClient) -> None:
+    response = client.get(f"/services/{uuid.uuid4()}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Service not found."}
+
+
+def test_patch_service_updates_only_provided_fields(client: TestClient) -> None:
+    created_service = create_service(client)
+
+    response = client.patch(
+        f"/services/{created_service['id']}",
+        json={
+            "url": "https://api.example.com/v1",
+            "check_interval_seconds": 45,
+            "is_active": False,
+        },
+    )
+
+    assert response.status_code == 200
+    updated_service = response.json()
+    assert updated_service["name"] == created_service["name"]
+    assert updated_service["url"] == "https://api.example.com/v1"
+    assert updated_service["check_interval_seconds"] == 45
+    assert updated_service["is_active"] is False
+
+
+@pytest.mark.parametrize("payload", [{}, {"name": None}, {"unknown": "value"}])
+def test_patch_service_rejects_empty_or_null_updates(
+    client: TestClient,
+    payload: dict,
+) -> None:
+    created_service = create_service(client)
+
+    response = client.patch(f"/services/{created_service['id']}", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_patch_service_rejects_duplicate_name(client: TestClient) -> None:
+    create_service(client, name="Existing API")
+    service_to_update = create_service(client, name="Another API")
+
+    response = client.patch(
+        f"/services/{service_to_update['id']}",
+        json={"name": "Existing API"},
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "A service named 'Existing API' already exists."
+    }
+
+
+def test_delete_service(client: TestClient) -> None:
+    created_service = create_service(client)
+
+    delete_response = client.delete(f"/services/{created_service['id']}")
+    get_response = client.get(f"/services/{created_service['id']}")
+    list_response = client.get("/services")
+
+    assert delete_response.status_code == 204
+    assert delete_response.content == b""
+    assert get_response.status_code == 404
+    assert list_response.json() == []
+
+
+def test_delete_service_returns_not_found(client: TestClient) -> None:
+    response = client.delete(f"/services/{uuid.uuid4()}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Service not found."}
