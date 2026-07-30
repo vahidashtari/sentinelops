@@ -1,0 +1,50 @@
+# SentinelOps
+
+SentinelOps is a production-minded uptime monitoring and incident management
+platform. It checks HTTP services, stores availability and latency results, and
+opens or resolves incidents based on consecutive failures and recoveries.
+
+## Project status
+
+The project is currently in the architecture and MVP definition phase.
+
+## MVP goals
+
+- Register an HTTP service to monitor.
+- Run health checks on a configurable schedule.
+- Store status codes, response times, and check timestamps.
+- Show the current state and recent history in a dashboard.
+- Open an incident after repeated failures.
+- Resolve the incident after the service recovers.
+
+The detailed scope and acceptance criteria are in
+[docs/mvp.md](docs/mvp.md).
+
+## Planned stack
+
+- Web: React, TypeScript, and Vite
+- API: Python and FastAPI
+- Database: PostgreSQL with SQLAlchemy and Alembic
+- Background jobs: Celery and Redis
+- Local infrastructure: Docker Compose
+- Observability: OpenTelemetry, Prometheus, and Grafana
+
+## Repository structure
+
+```text
+sentinelops/
+├── apps/
+│   ├── api/          # FastAPI application and domain logic
+│   └── web/          # React dashboard
+├── docs/             # Product and architecture decisions
+├── infra/            # Local and deployment infrastructure
+├── .editorconfig
+├── .gitignore
+└── README.md
+```
+
+## Architecture
+
+See [docs/architecture.md](docs/architecture.md) for responsibilities, data
+flow, and the planned evolution of the system.
+
