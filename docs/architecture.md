@@ -33,8 +33,10 @@ flowchart LR
 - Owns service and incident business rules.
 - Reads and writes application data through repositories so HTTP concerns stay
   separate from persistence details.
+- Runs the MVP's manual health check so the transport and persistence behavior
+  can be validated before background infrastructure is introduced.
 - Enqueues monitoring work instead of performing slow network checks inside
-  user-facing requests.
+  user-facing requests once scheduled monitoring is added.
 
 ### Worker
 
@@ -105,7 +107,18 @@ sequenceDiagram
 
 An external service may be slow or unavailable. Running its check inside an API
 request would keep the user request open, reduce API capacity, and make retries
-harder. A background worker isolates that unreliable network operation.
+harder. The manual endpoint is an intentional learning-stage exception with a
+strict timeout. A background worker will isolate that unreliable network
+operation for scheduled production checks.
+
+## Outbound request safety
+
+The manual checker resolves the target before connecting and rejects any target
+that resolves to a non-public IPv4 or IPv6 address. Redirects are not followed,
+URL credentials are rejected, and proxy environment variables are ignored.
+These application checks reduce SSRF risk. A production deployment should also
+enforce outbound network policy because DNS can change between validation and
+connection.
 
 ## Delivery stages
 

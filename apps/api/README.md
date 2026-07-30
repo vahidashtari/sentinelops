@@ -64,7 +64,7 @@ database.
 
 ### Current data model
 
-The first migration creates the `services` table with:
+The `services` table contains:
 
 - UUID primary key
 - unique service name
@@ -72,6 +72,14 @@ The first migration creates the `services` table with:
 - configurable check interval with a database constraint
 - active or paused state
 - timezone-aware creation and update timestamps
+
+The `check_results` table contains one immutable outcome per health check:
+
+- UUID primary key and a cascading foreign key to `services`
+- normalized `success` or `failure` status
+- optional HTTP status code and error message
+- non-negative response time in milliseconds
+- timezone-aware check timestamp
 
 ## Current endpoints
 
@@ -135,10 +143,34 @@ Empty updates, `null` values, and unknown fields are rejected.
 Deletes one service and returns `204 No Content`. An unknown UUID returns `404
 Not Found`.
 
+### `POST /services/{service_id}/checks`
+
+Runs one manual HTTP check and stores its result:
+
+```bash
+curl -X POST http://127.0.0.1:8000/services/SERVICE_UUID/checks
+```
+
+A completed check returns `201 Created`, including HTTP failures and network
+timeouts because both are useful monitoring results. An unknown service returns
+`404 Not Found`. A URL that resolves to a local, private, link-local, reserved,
+or otherwise non-public address is not requested and returns `422 Unprocessable
+Content`.
+
+The checker uses a finite timeout, does not follow redirects, rejects URL
+credentials, and ignores proxy environment variables. These are application
+defenses against server-side request forgery; production infrastructure should
+also restrict outbound traffic.
+
 ## Application layers
 
 - Pydantic schemas validate HTTP input and define public responses.
 - The router translates HTTP requests and domain errors.
 - `ServiceRepository` contains service persistence operations.
+- `HttpChecker` owns DNS validation, outbound HTTP behavior, and result
+  classification.
+- `CheckResultRepository` persists a completed outcome without knowing how the
+  HTTP request was performed.
 - `AsyncSession` owns the database transaction.
-- The SQLAlchemy `Service` model maps Python objects to the `services` table.
+- SQLAlchemy models map Python objects to the `services` and `check_results`
+  tables.

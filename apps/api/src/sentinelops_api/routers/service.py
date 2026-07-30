@@ -3,10 +3,19 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from sentinelops_api.dependencies import ServiceRepositoryDependency
-from sentinelops_api.exceptions import ServiceAlreadyExistsError
-from sentinelops_api.models import Service
-from sentinelops_api.schemas import ServiceCreate, ServiceRead, ServiceUpdate
+from sentinelops_api.dependencies import (
+    CheckResultRepositoryDependency,
+    HttpCheckerDependency,
+    ServiceRepositoryDependency,
+)
+from sentinelops_api.exceptions import ServiceAlreadyExistsError, UnsafeTargetError
+from sentinelops_api.models import CheckResult, Service
+from sentinelops_api.schemas import (
+    CheckResultRead,
+    ServiceCreate,
+    ServiceRead,
+    ServiceUpdate,
+)
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -39,6 +48,31 @@ async def list_services(
     repository: ServiceRepositoryDependency,
 ) -> Sequence[Service]:
     return await repository.list_all()
+
+
+@router.post(
+    "/{service_id}/checks",
+    response_model=CheckResultRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Run a manual health check",
+)
+async def run_service_check(
+    service_id: uuid.UUID,
+    service_repository: ServiceRepositoryDependency,
+    check_result_repository: CheckResultRepositoryDependency,
+    checker: HttpCheckerDependency,
+) -> CheckResult:
+    service = await _get_service_or_404(service_id, service_repository)
+
+    try:
+        outcome = await checker.check(service.url)
+    except UnsafeTargetError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(error),
+        ) from error
+
+    return await check_result_repository.create(service.id, outcome)
 
 
 @router.get(

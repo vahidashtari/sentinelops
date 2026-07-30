@@ -8,7 +8,8 @@ opens or resolves incidents based on consecutive failures and recoveries.
 
 The MVP architecture is defined. The FastAPI service exposes tested endpoints
 for readiness and complete monitored-service management, including partial
-updates and pause or resume behavior. PostgreSQL is the source of truth and its
+updates and pause or resume behavior. A manual endpoint can safely run an HTTP
+health check and persist its result. PostgreSQL is the source of truth and its
 schema is managed through Alembic migrations.
 
 ## MVP goals

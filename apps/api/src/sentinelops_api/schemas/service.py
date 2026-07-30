@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -26,6 +27,13 @@ class ServiceCreate(BaseModel):
     url: AnyHttpUrl = Field(max_length=2048)
     check_interval_seconds: int = Field(default=60, ge=10, le=86_400)
 
+    @field_validator("url")
+    @classmethod
+    def reject_url_credentials(cls, url: AnyHttpUrl) -> AnyHttpUrl:
+        if url.username is not None or url.password is not None:
+            raise ValueError("URL credentials are not allowed.")
+        return url
+
 
 class ServiceUpdate(BaseModel):
     """Validated partial update for a monitored service."""
@@ -36,6 +44,13 @@ class ServiceUpdate(BaseModel):
     url: AnyHttpUrl | None = Field(default=None, max_length=2048)
     check_interval_seconds: int | None = Field(default=None, ge=10, le=86_400)
     is_active: bool | None = None
+
+    @field_validator("url")
+    @classmethod
+    def reject_url_credentials(cls, url: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if url is not None and (url.username is not None or url.password is not None):
+            raise ValueError("URL credentials are not allowed.")
+        return url
 
     @model_validator(mode="after")
     def require_non_null_update(self) -> Self:
