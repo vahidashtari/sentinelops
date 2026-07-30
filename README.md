@@ -6,9 +6,9 @@ opens or resolves incidents based on consecutive failures and recoveries.
 
 ## Project status
 
-The MVP architecture is defined. The FastAPI service exposes a tested
-`GET /health` endpoint, and PostgreSQL integration now includes the first
-versioned migration for monitored services.
+The MVP architecture is defined. The FastAPI service exposes tested endpoints
+for readiness, registering monitored services, and listing them. PostgreSQL is
+the source of truth and its schema is managed through Alembic migrations.
 
 ## MVP goals
 

@@ -31,7 +31,8 @@ flowchart LR
 
 - Validates requests and exposes HTTP endpoints.
 - Owns service and incident business rules.
-- Reads and writes application data through repositories.
+- Reads and writes application data through repositories so HTTP concerns stay
+  separate from persistence details.
 - Enqueues monitoring work instead of performing slow network checks inside
   user-facing requests.
 
@@ -116,4 +117,3 @@ harder. A background worker isolates that unreliable network operation.
 6. Implement incident rules and tests.
 7. Build the React dashboard.
 8. Add observability and deployment automation.
-

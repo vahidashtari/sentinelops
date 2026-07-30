@@ -73,7 +73,7 @@ The first migration creates the `services` table with:
 - active or paused state
 - timezone-aware creation and update timestamps
 
-## Current endpoint
+## Current endpoints
 
 ### `GET /health`
 
@@ -87,3 +87,36 @@ HTTP requests.
   "version": "0.1.0"
 }
 ```
+
+### `POST /services`
+
+Validates and registers a monitored HTTP service.
+
+```bash
+curl -X POST http://127.0.0.1:8000/services \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Example API",
+    "url": "https://example.com",
+    "check_interval_seconds": 30
+  }'
+```
+
+A successful request returns `201 Created`. Invalid input returns `422
+Unprocessable Entity`, and a duplicate service name returns `409 Conflict`.
+
+### `GET /services`
+
+Returns all registered services in creation order.
+
+```bash
+curl http://127.0.0.1:8000/services
+```
+
+## Application layers
+
+- Pydantic schemas validate HTTP input and define public responses.
+- The router translates HTTP requests and domain errors.
+- `ServiceRepository` contains service persistence operations.
+- `AsyncSession` owns the database transaction.
+- The SQLAlchemy `Service` model maps Python objects to the `services` table.

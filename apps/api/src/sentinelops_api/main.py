@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from sentinelops_api.routers import service_router
 from sentinelops_api.schemas import HealthResponse
 
 API_VERSION = "0.1.0"
@@ -12,6 +13,7 @@ def create_app() -> FastAPI:
         description="Uptime monitoring and incident management API",
         version=API_VERSION,
     )
+    application.include_router(service_router)
 
     @application.get(
         "/health",
