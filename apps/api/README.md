@@ -81,6 +81,13 @@ The `check_results` table contains one immutable outcome per health check:
 - non-negative response time in milliseconds
 - timezone-aware check timestamp
 
+The `incidents` table contains detected outage windows:
+
+- UUID primary key and a cascading foreign key to `services`
+- `open` or `resolved` lifecycle status
+- outage start and optional recovery timestamps
+- a partial unique index that permits at most one open incident per service
+
 ## Current endpoints
 
 ### `GET /health`
@@ -162,6 +169,23 @@ credentials, and ignores proxy environment variables. These are application
 defenses against server-side request forgery; production infrastructure should
 also restrict outbound traffic.
 
+Every stored manual or scheduled check also evaluates the incident rules in the
+same database transaction. Three consecutive failures open an incident at the
+first failure's timestamp. Two consecutive successes resolve that incident at
+the latest recovery check's timestamp.
+
+### `GET /incidents`
+
+Returns incidents in reverse chronological order. Results can be filtered by
+status, service, or both:
+
+```bash
+curl "http://127.0.0.1:8000/incidents?status=open"
+curl "http://127.0.0.1:8000/incidents?service_id=SERVICE_UUID"
+```
+
+Allowed status values are `open` and `resolved`.
+
 ## Scheduled checks
 
 Start the database, Redis broker, worker, and scheduler from the repository
@@ -195,10 +219,13 @@ docker compose -f infra/compose.yaml logs -f worker scheduler
   classification.
 - `CheckResultRepository` persists a completed outcome without knowing how the
   HTTP request was performed.
+- `IncidentManager` applies the three-failure and two-success state machine.
+- `MonitoringService` owns the transaction that stores a check and updates its
+  incident, while locking one service row against concurrent evaluations.
 - The scheduled-check use case owns the active/due rules independently from
   Celery.
 - Celery Beat schedules discovery, Redis transports task messages, and Celery
   workers execute the use case outside the API request process.
 - `AsyncSession` owns the database transaction.
-- SQLAlchemy models map Python objects to the `services` and `check_results`
-  tables.
+- SQLAlchemy models map Python objects to the `services`, `check_results`, and
+  `incidents` tables.

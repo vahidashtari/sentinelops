@@ -29,18 +29,22 @@ class StubServiceRepository:
 class StubCheckResultRepository:
     def __init__(self, *, due: bool = True) -> None:
         self.due = due
-        self.created_outcome: HealthCheckOutcome | None = None
-        self.result_id = uuid.uuid4()
 
     async def is_due(self, _service, _now: datetime) -> bool:
         return self.due
 
-    async def create(
+
+class StubMonitoringService:
+    def __init__(self) -> None:
+        self.recorded_outcome: HealthCheckOutcome | None = None
+        self.result_id = uuid.uuid4()
+
+    async def record_check(
         self,
         _service_id: uuid.UUID,
         outcome: HealthCheckOutcome,
     ):
-        self.created_outcome = outcome
+        self.recorded_outcome = outcome
         return SimpleNamespace(id=self.result_id)
 
 
@@ -75,6 +79,7 @@ def test_scheduled_check_persists_due_service_result() -> None:
     service = make_service()
     outcome = HealthCheckOutcome(CheckStatus.SUCCESS, 200, 25, None)
     result_repository = StubCheckResultRepository()
+    monitoring_service = StubMonitoringService()
     checker = StubChecker(outcome)
 
     report = asyncio.run(
@@ -82,13 +87,14 @@ def test_scheduled_check_persists_due_service_result() -> None:
             service.id,
             StubServiceRepository(service),
             result_repository,
+            monitoring_service,
             checker,
         )
     )
 
     assert report.state is ScheduledCheckState.CHECKED
-    assert report.check_result_id == result_repository.result_id
-    assert result_repository.created_outcome == outcome
+    assert report.check_result_id == monitoring_service.result_id
+    assert monitoring_service.recorded_outcome == outcome
 
 
 def test_scheduled_check_skips_inactive_service() -> None:
@@ -100,6 +106,7 @@ def test_scheduled_check_skips_inactive_service() -> None:
             service.id,
             StubServiceRepository(service),
             StubCheckResultRepository(),
+            StubMonitoringService(),
             checker,
         )
     )
@@ -117,6 +124,7 @@ def test_scheduled_check_rechecks_due_state_before_request() -> None:
             service.id,
             StubServiceRepository(service),
             StubCheckResultRepository(due=False),
+            StubMonitoringService(),
             checker,
         )
     )
@@ -127,22 +135,23 @@ def test_scheduled_check_rechecks_due_state_before_request() -> None:
 
 def test_scheduled_check_records_unsafe_target_as_failure() -> None:
     service = make_service()
-    result_repository = StubCheckResultRepository()
+    monitoring_service = StubMonitoringService()
 
     report = asyncio.run(
         run_scheduled_check(
             service.id,
             StubServiceRepository(service),
-            result_repository,
+            StubCheckResultRepository(),
+            monitoring_service,
             StubChecker(unsafe=True),
         )
     )
 
     assert report.state is ScheduledCheckState.CHECKED
-    assert result_repository.created_outcome is not None
-    assert result_repository.created_outcome.status is CheckStatus.FAILURE
+    assert monitoring_service.recorded_outcome is not None
+    assert monitoring_service.recorded_outcome.status is CheckStatus.FAILURE
     assert (
-        result_repository.created_outcome.error_message
+        monitoring_service.recorded_outcome.error_message
         == "Service target is not publicly routable."
     )
 

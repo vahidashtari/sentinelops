@@ -11,3 +11,10 @@ class UnsafeTargetError(Exception):
 
     def __init__(self) -> None:
         super().__init__("Service target must resolve only to public IP addresses.")
+
+
+class ServiceNotFoundError(Exception):
+    """Raised when a service disappears before a monitoring write completes."""
+
+    def __init__(self) -> None:
+        super().__init__("Service not found.")

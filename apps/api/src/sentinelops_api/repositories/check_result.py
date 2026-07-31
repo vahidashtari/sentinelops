@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,11 +25,25 @@ class CheckResultRepository:
             status_code=outcome.status_code,
             response_time_ms=outcome.response_time_ms,
             error_message=outcome.error_message,
+            checked_at=datetime.now(UTC),
         )
         self.session.add(result)
-        await self.session.commit()
-        await self.session.refresh(result)
+        await self.session.flush()
         return result
+
+    async def list_recent(
+        self,
+        service_id: uuid.UUID,
+        *,
+        limit: int,
+    ) -> list[CheckResult]:
+        result = await self.session.scalars(
+            select(CheckResult)
+            .where(CheckResult.service_id == service_id)
+            .order_by(CheckResult.checked_at.desc(), CheckResult.id.desc())
+            .limit(limit)
+        )
+        return list(result.all())
 
     async def is_due(self, service: Service, now: datetime) -> bool:
         """Return whether a service has waited its configured interval."""

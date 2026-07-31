@@ -6,7 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sentinelops_api.database import get_session
 from sentinelops_api.monitoring.http_checker import HttpChecker
-from sentinelops_api.repositories import CheckResultRepository, ServiceRepository
+from sentinelops_api.monitoring.service import MonitoringService
+from sentinelops_api.repositories import (
+    IncidentRepository,
+    ServiceRepository,
+)
 
 DatabaseSession = Annotated[AsyncSession, Depends(get_session)]
 
@@ -22,14 +26,25 @@ ServiceRepositoryDependency = Annotated[
 ]
 
 
-def get_check_result_repository(session: DatabaseSession) -> CheckResultRepository:
-    """Build a check-result repository around the request's database session."""
-    return CheckResultRepository(session)
+def get_incident_repository(session: DatabaseSession) -> IncidentRepository:
+    """Build an incident repository around the request's database session."""
+    return IncidentRepository(session)
 
 
-CheckResultRepositoryDependency = Annotated[
-    CheckResultRepository,
-    Depends(get_check_result_repository),
+IncidentRepositoryDependency = Annotated[
+    IncidentRepository,
+    Depends(get_incident_repository),
+]
+
+
+def get_monitoring_service(session: DatabaseSession) -> MonitoringService:
+    """Build the transactional monitoring use case."""
+    return MonitoringService(session)
+
+
+MonitoringServiceDependency = Annotated[
+    MonitoringService,
+    Depends(get_monitoring_service),
 ]
 
 

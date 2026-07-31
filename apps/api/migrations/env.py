@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from sentinelops_api.config import get_settings
 from sentinelops_api.database import Base
-from sentinelops_api.models import CheckResult, Service  # noqa: F401
+from sentinelops_api.models import CheckResult, Incident, Service  # noqa: F401
 
 config = context.config
 

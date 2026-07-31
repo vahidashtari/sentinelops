@@ -11,6 +11,7 @@ from sentinelops_api.monitoring.scheduled_checks import (
     ScheduledCheckReport,
     run_scheduled_check,
 )
+from sentinelops_api.monitoring.service import MonitoringService
 from sentinelops_api.repositories import CheckResultRepository, ServiceRepository
 from sentinelops_api.worker.celery_app import celery_app
 
@@ -52,6 +53,7 @@ async def _check_service(service_id: uuid.UUID) -> ScheduledCheckReport:
                 service_id,
                 ServiceRepository(session),
                 CheckResultRepository(session),
+                MonitoringService(session),
                 HttpChecker(client),
             )
     finally:

@@ -4,11 +4,15 @@ from collections.abc import Sequence
 from fastapi import APIRouter, HTTPException, Response, status
 
 from sentinelops_api.dependencies import (
-    CheckResultRepositoryDependency,
     HttpCheckerDependency,
+    MonitoringServiceDependency,
     ServiceRepositoryDependency,
 )
-from sentinelops_api.exceptions import ServiceAlreadyExistsError, UnsafeTargetError
+from sentinelops_api.exceptions import (
+    ServiceAlreadyExistsError,
+    ServiceNotFoundError,
+    UnsafeTargetError,
+)
 from sentinelops_api.models import CheckResult, Service
 from sentinelops_api.schemas import (
     CheckResultRead,
@@ -59,7 +63,7 @@ async def list_services(
 async def run_service_check(
     service_id: uuid.UUID,
     service_repository: ServiceRepositoryDependency,
-    check_result_repository: CheckResultRepositoryDependency,
+    monitoring_service: MonitoringServiceDependency,
     checker: HttpCheckerDependency,
 ) -> CheckResult:
     service = await _get_service_or_404(service_id, service_repository)
@@ -72,7 +76,13 @@ async def run_service_check(
             detail=str(error),
         ) from error
 
-    return await check_result_repository.create(service.id, outcome)
+    try:
+        return await monitoring_service.record_check(service.id, outcome)
+    except ServiceNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        ) from error
 
 
 @router.get(
