@@ -116,6 +116,22 @@ sequenceDiagram
     Worker->>DB: Evaluate and update incident
 ```
 
+## Incident state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Healthy
+    Healthy --> Healthy: Fewer than 3 consecutive failures
+    Healthy --> IncidentOpen: 3 consecutive failures
+    IncidentOpen --> IncidentOpen: Failure or fewer than 2 successes
+    IncidentOpen --> Recovered: 2 consecutive successes
+    Recovered --> IncidentOpen: A later sequence reaches 3 failures
+```
+
+Check persistence and incident evaluation share one database transaction. A
+row lock serializes evaluation for one service, while a partial unique index is
+the final database guarantee that a service cannot have two open incidents.
+
 ## Why checks do not run inside the API
 
 An external service may be slow or unavailable. Running its check inside an API

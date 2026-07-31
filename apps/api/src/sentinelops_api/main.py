@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from sentinelops_api.config import get_settings
 from sentinelops_api.monitoring.client import create_http_client
-from sentinelops_api.routers import service_router
+from sentinelops_api.routers import incident_router, service_router
 from sentinelops_api.schemas import HealthResponse
 
 API_VERSION = "0.1.0"
@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
         version=API_VERSION,
         lifespan=lifespan,
     )
+    application.include_router(incident_router)
     application.include_router(service_router)
 
     @application.get(

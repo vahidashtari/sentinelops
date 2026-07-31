@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sentinelops_api.exceptions import UnsafeTargetError
+from sentinelops_api.exceptions import ServiceNotFoundError, UnsafeTargetError
 from sentinelops_api.monitoring.http_checker import HealthCheckOutcome, HttpChecker
+from sentinelops_api.monitoring.service import MonitoringService
 from sentinelops_api.repositories import CheckResultRepository, ServiceRepository
 from sentinelops_api.schemas import CheckStatus
 
@@ -30,6 +31,7 @@ async def run_scheduled_check(
     service_id: uuid.UUID,
     service_repository: ServiceRepository,
     check_result_repository: CheckResultRepository,
+    monitoring_service: MonitoringService,
     checker: HttpChecker,
     *,
     now: datetime | None = None,
@@ -57,7 +59,10 @@ async def run_scheduled_check(
             error_message="Service target is not publicly routable.",
         )
 
-    result = await check_result_repository.create(service.id, outcome)
+    try:
+        result = await monitoring_service.record_check(service.id, outcome)
+    except ServiceNotFoundError:
+        return ScheduledCheckReport(ScheduledCheckState.SERVICE_NOT_FOUND)
     return ScheduledCheckReport(
         state=ScheduledCheckState.CHECKED,
         check_result_id=result.id,
