@@ -1,4 +1,5 @@
 import type { ServiceOverview, ServiceStatus } from '../types/service'
+import { displayUrl, formatDateTime, formatInterval } from '../utils/format'
 
 const statusCopy: Record<
   ServiceStatus,
@@ -8,30 +9,6 @@ const statusCopy: Record<
   down: { label: 'Needs attention', description: 'Latest check failed' },
   paused: { label: 'Paused', description: 'Monitoring is disabled' },
   unknown: { label: 'Awaiting first check', description: 'No check data yet' },
-}
-
-function formatCheckedAt(value: string | null) {
-  if (!value) return 'Never checked'
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
-
-function formatInterval(seconds: number) {
-  if (seconds < 60) return `${seconds}s`
-  if (seconds % 60 === 0) return `${seconds / 60}m`
-  return `${Math.round(seconds / 60)}m`
-}
-
-function displayUrl(value: string) {
-  try {
-    const url = new URL(value)
-    return `${url.hostname}${url.pathname === '/' ? '' : url.pathname}`
-  } catch {
-    return value
-  }
 }
 
 export function ServiceCard({ service }: { service: ServiceOverview }) {
@@ -79,10 +56,15 @@ export function ServiceCard({ service }: { service: ServiceOverview }) {
       </div>
 
       <div className="service-card-footer">
-        <span>{copy.description}</span>
-        <time dateTime={service.last_checked_at ?? undefined}>
-          {formatCheckedAt(service.last_checked_at)}
-        </time>
+        <div>
+          <span>{copy.description}</span>
+          <time dateTime={service.last_checked_at ?? undefined}>
+            {formatDateTime(service.last_checked_at)}
+          </time>
+        </div>
+        <a className="history-link" href={`#service/${service.id}`}>
+          View history <span aria-hidden="true">→</span>
+        </a>
       </div>
     </article>
   )

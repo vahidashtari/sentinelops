@@ -39,5 +39,9 @@ npm run test
 npm run build
 ```
 
-Vitest and Testing Library cover the API client and the dashboard's populated,
-empty, and error states.
+The dashboard uses hash-based navigation so every view works on static hosting
+without server rewrite rules. It includes the service overview, paginated check
+history, and incident views with all, open, and resolved filters.
+
+Vitest and Testing Library cover the typed API clients, navigation, pagination,
+filters, and populated, empty, and error states.

@@ -21,8 +21,9 @@ PostgreSQL remains the source of truth and its schema is managed through
 Alembic migrations. GitHub Actions validates API quality, tests, and migration
 consistency before changes reach the protected `main` branch.
 
-The first React dashboard view now consumes the service overview read model and
-presents responsive summary metrics, monitored-service cards, and explicit
+The React dashboard now consumes the service overview, paginated check-history,
+and incident read models. It presents responsive summary metrics, service
+health details, recent checks, and filterable incident history with explicit
 loading, empty, and error states.
 
 ## MVP goals

@@ -67,6 +67,10 @@ column that could drift from check history. A window-function query selects one
 latest check per service in a single database round trip. Check history is
 returned newest first with bounded offset pagination.
 
+The React client uses hash-based routes for overview, service history, and
+incidents. This keeps deep links compatible with static hosting while the API
+remains the owner of monitoring and incident state.
+
 ### Redis
 
 - Brokers background jobs between the API or scheduler and Celery workers.
@@ -166,5 +170,5 @@ connection.
 5. Add Redis, Celery, and scheduled checks.
 6. Implement incident rules and tests.
 7. Add dashboard-ready service overview and check-history APIs.
-8. Build the React dashboard.
+8. Build the React dashboard with overview, history, and incident views.
 9. Add observability and deployment automation.
