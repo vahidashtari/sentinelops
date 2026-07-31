@@ -1,0 +1,73 @@
+name: API CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-quality:
+    name: API quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_DB: sentinelops_test
+          POSTGRES_USER: sentinelops
+          POSTGRES_PASSWORD: sentinelops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinelops -d sentinelops_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://sentinelops:sentinelops@localhost:5432/sentinelops_test
+
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+          working-directory: apps/api
+
+      - name: Install locked dependencies
+        run: uv sync --locked --dev
+
+      - name: Lint API
+        run: uv run ruff check .
+
+      - name: Check API formatting
+        run: uv run ruff format --check .
+
+      - name: Apply database migrations
+        run: uv run alembic upgrade head
+
+      - name: Check for schema drift
+        run: uv run alembic check
+
+      - name: Run API tests
+        run: uv run pytest

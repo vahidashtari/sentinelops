@@ -32,6 +32,10 @@ uv run ruff format --check .
 uv run pytest
 ```
 
+The `API CI` GitHub Actions workflow runs these checks for every pull request
+and push to `main`. It also applies all migrations to a clean PostgreSQL service
+and runs `alembic check` to detect model-to-schema drift.
+
 ## Local database
 
 Start PostgreSQL from the repository root:
