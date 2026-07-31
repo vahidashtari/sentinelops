@@ -59,6 +59,14 @@ flowchart LR
 - Is the source of truth for services, checks, and incidents.
 - Uses Alembic migrations for every schema change.
 
+### Dashboard read model
+
+The dashboard API derives a service's current state from its `is_active` flag
+and latest immutable check result. It does not persist a separate current-status
+column that could drift from check history. A window-function query selects one
+latest check per service in a single database round trip. Check history is
+returned newest first with bounded offset pagination.
+
 ### Redis
 
 - Brokers background jobs between the API or scheduler and Celery workers.
@@ -157,5 +165,6 @@ connection.
 4. Implement one manual health check.
 5. Add Redis, Celery, and scheduled checks.
 6. Implement incident rules and tests.
-7. Build the React dashboard.
-8. Add observability and deployment automation.
+7. Add dashboard-ready service overview and check-history APIs.
+8. Build the React dashboard.
+9. Add observability and deployment automation.

@@ -8,6 +8,7 @@ from sentinelops_api.database import get_session
 from sentinelops_api.monitoring.http_checker import HttpChecker
 from sentinelops_api.monitoring.service import MonitoringService
 from sentinelops_api.repositories import (
+    CheckResultRepository,
     IncidentRepository,
     ServiceRepository,
 )
@@ -23,6 +24,17 @@ def get_service_repository(session: DatabaseSession) -> ServiceRepository:
 ServiceRepositoryDependency = Annotated[
     ServiceRepository,
     Depends(get_service_repository),
+]
+
+
+def get_check_result_repository(session: DatabaseSession) -> CheckResultRepository:
+    """Build a check-history repository around the request's database session."""
+    return CheckResultRepository(session)
+
+
+CheckResultRepositoryDependency = Annotated[
+    CheckResultRepository,
+    Depends(get_check_result_repository),
 ]
 
 

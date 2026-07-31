@@ -12,8 +12,10 @@ updates and pause or resume behavior. A manual endpoint can safely run an HTTP
 health check and persist its result. Celery Beat now discovers due services,
 Redis transports the jobs, and a background worker performs scheduled checks.
 Three consecutive failures open an incident and two consecutive successes
-resolve it. PostgreSQL remains the source of truth and its schema is managed
-through Alembic migrations.
+resolve it. Dashboard-ready APIs expose each service's current state and a
+paginated check history without duplicating derived state in the database.
+PostgreSQL remains the source of truth and its schema is managed through
+Alembic migrations.
 
 ## MVP goals
 

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import (
@@ -75,3 +76,21 @@ class ServiceRead(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class ServiceStatus(StrEnum):
+    """Current dashboard state derived from activity and the latest check."""
+
+    UP = "up"
+    DOWN = "down"
+    PAUSED = "paused"
+    UNKNOWN = "unknown"
+
+
+class ServiceOverviewRead(ServiceRead):
+    """Dashboard-ready service state with its latest monitoring values."""
+
+    current_status: ServiceStatus
+    last_checked_at: datetime | None
+    last_response_time_ms: int | None
+    last_status_code: int | None
