@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from sentinelops_api.exceptions import UnsafeTargetError
-from sentinelops_api.monitoring import HttpChecker
+from sentinelops_api.monitoring.http_checker import HttpChecker
 from sentinelops_api.schemas import CheckStatus
 
 PUBLIC_ADDRESS = ipaddress.ip_address("93.184.216.34")

@@ -162,6 +162,30 @@ credentials, and ignores proxy environment variables. These are application
 defenses against server-side request forgery; production infrastructure should
 also restrict outbound traffic.
 
+## Scheduled checks
+
+Start the database, Redis broker, worker, and scheduler from the repository
+root:
+
+```bash
+docker compose -f infra/compose.yaml up -d --build
+```
+
+Celery Beat sends the dispatcher task every 10 seconds. The dispatcher queries
+PostgreSQL for active services whose configured interval has elapsed and puts
+one small JSON message per due service in Redis. The worker rechecks that the
+service still exists, is active, and is due before making the outbound request.
+
+PostgreSQL stores the durable service and check data. Redis is only the message
+broker; losing broker data must not erase monitoring history.
+
+Inspect the background services:
+
+```bash
+docker compose -f infra/compose.yaml ps
+docker compose -f infra/compose.yaml logs -f worker scheduler
+```
+
 ## Application layers
 
 - Pydantic schemas validate HTTP input and define public responses.
@@ -171,6 +195,10 @@ also restrict outbound traffic.
   classification.
 - `CheckResultRepository` persists a completed outcome without knowing how the
   HTTP request was performed.
+- The scheduled-check use case owns the active/due rules independently from
+  Celery.
+- Celery Beat schedules discovery, Redis transports task messages, and Celery
+  workers execute the use case outside the API request process.
 - `AsyncSession` owns the database transaction.
 - SQLAlchemy models map Python objects to the `services` and `check_results`
   tables.

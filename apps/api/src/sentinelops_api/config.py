@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     )
     health_check_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     health_check_connect_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
+    celery_broker_url: str = "redis://localhost:6380/0"
+    scheduler_poll_seconds: int = Field(default=10, ge=5, le=300)
 
     model_config = SettingsConfigDict(
         env_file=".env",

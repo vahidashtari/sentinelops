@@ -13,10 +13,11 @@ flowchart LR
     User["Developer or administrator"] --> Web["React dashboard"]
     Web --> API["FastAPI service"]
     API --> Database[("PostgreSQL")]
-    Worker["Background worker"] --> Target["Monitored HTTP service"]
+    Scheduler["Celery Beat scheduler"] --> Database
+    Scheduler --> Queue[("Redis")]
+    Queue --> Worker["Celery worker"]
+    Worker --> Target["Monitored HTTP service"]
     Worker --> Database
-    Worker --> Queue[("Redis")]
-    API --> Queue
 ```
 
 ## Component responsibilities
@@ -42,8 +43,16 @@ flowchart LR
 
 - Executes scheduled HTTP checks outside the API request cycle.
 - Applies timeouts and records check results.
+- Revalidates that a queued service is still active and due before checking it.
 - Evaluates failure and recovery thresholds.
 - Opens and resolves incidents transactionally.
+
+### Scheduler
+
+- Publishes one dispatcher task every 10 seconds.
+- Queries PostgreSQL for active services whose interval has elapsed.
+- Publishes only service UUIDs, not full service records, so the worker reloads
+  current state from the source of truth.
 
 ### PostgreSQL
 
@@ -89,14 +98,18 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant Scheduler
+    participant Beat as Celery Beat
     participant Queue as Redis queue
     participant Worker
     participant Target as Target service
     participant DB as PostgreSQL
 
-    Scheduler->>Queue: Enqueue due service check
+    Beat->>Queue: Enqueue dispatcher every 10 seconds
+    Queue->>Worker: Deliver dispatcher
+    Worker->>DB: Find active due services
+    Worker->>Queue: Enqueue one job per service UUID
     Queue->>Worker: Deliver check job
+    Worker->>DB: Revalidate active and due state
     Worker->>Target: HTTP request with timeout
     Target-->>Worker: Response or network error
     Worker->>DB: Store check result
@@ -107,9 +120,9 @@ sequenceDiagram
 
 An external service may be slow or unavailable. Running its check inside an API
 request would keep the user request open, reduce API capacity, and make retries
-harder. The manual endpoint is an intentional learning-stage exception with a
-strict timeout. A background worker will isolate that unreliable network
-operation for scheduled production checks.
+harder. The manual endpoint is an intentional operator action with a strict
+timeout. Scheduled checks now run in a separate Celery worker so slow targets do
+not consume API request capacity.
 
 ## Outbound request safety
 

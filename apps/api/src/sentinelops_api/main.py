@@ -1,10 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import FastAPI
 
 from sentinelops_api.config import get_settings
+from sentinelops_api.monitoring.client import create_http_client
 from sentinelops_api.routers import service_router
 from sentinelops_api.schemas import HealthResponse
 
@@ -15,15 +15,7 @@ API_VERSION = "0.1.0"
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Own shared outbound resources for the application's lifetime."""
     settings = get_settings()
-    timeout = httpx.Timeout(
-        settings.health_check_timeout_seconds,
-        connect=settings.health_check_connect_timeout_seconds,
-    )
-    async with httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-        trust_env=False,
-    ) as client:
+    async with create_http_client(settings) as client:
         application.state.http_client = client
         yield
 

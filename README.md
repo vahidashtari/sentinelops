@@ -9,8 +9,10 @@ opens or resolves incidents based on consecutive failures and recoveries.
 The MVP architecture is defined. The FastAPI service exposes tested endpoints
 for readiness and complete monitored-service management, including partial
 updates and pause or resume behavior. A manual endpoint can safely run an HTTP
-health check and persist its result. PostgreSQL is the source of truth and its
-schema is managed through Alembic migrations.
+health check and persist its result. Celery Beat now discovers due services,
+Redis transports the jobs, and a background worker performs scheduled checks.
+PostgreSQL remains the source of truth and its schema is managed through Alembic
+migrations.
 
 ## MVP goals
 
@@ -24,12 +26,12 @@ schema is managed through Alembic migrations.
 The detailed scope and acceptance criteria are in
 [docs/mvp.md](docs/mvp.md).
 
-## Planned stack
+## Stack
 
 - Web: React, TypeScript, and Vite
 - API: Python and FastAPI
 - Database: PostgreSQL with SQLAlchemy and Alembic
-- Background jobs: Celery and Redis
+- Background jobs: Celery Beat, Celery workers, and Redis
 - Local infrastructure: Docker Compose
 - Observability: OpenTelemetry, Prometheus, and Grafana
 

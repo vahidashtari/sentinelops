@@ -10,7 +10,7 @@ from sentinelops_api.database import Base, get_session
 from sentinelops_api.dependencies import get_http_checker
 from sentinelops_api.exceptions import UnsafeTargetError
 from sentinelops_api.main import create_app
-from sentinelops_api.monitoring import HealthCheckOutcome
+from sentinelops_api.monitoring.http_checker import HealthCheckOutcome
 from sentinelops_api.schemas import CheckStatus
 
 

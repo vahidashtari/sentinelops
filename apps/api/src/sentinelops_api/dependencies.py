@@ -5,7 +5,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sentinelops_api.database import get_session
-from sentinelops_api.monitoring import HttpChecker
+from sentinelops_api.monitoring.http_checker import HttpChecker
 from sentinelops_api.repositories import CheckResultRepository, ServiceRepository
 
 DatabaseSession = Annotated[AsyncSession, Depends(get_session)]

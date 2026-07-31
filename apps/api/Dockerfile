@@ -1,0 +1,26 @@
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.12.0 /uv /uvx /bin/
+
+WORKDIR /app
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_DEV=1
+
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-install-project
+
+COPY src ./src
+RUN uv sync --locked --no-editable
+
+RUN groupadd --gid 10001 sentinelops \
+    && useradd --uid 10001 --gid sentinelops --home-dir /app \
+        --shell /usr/sbin/nologin sentinelops \
+    && chown -R sentinelops:sentinelops /app
+
+USER sentinelops
+
+CMD ["celery", "-A", "sentinelops_api.worker.celery_app:celery_app", "worker", "--loglevel=INFO"]
