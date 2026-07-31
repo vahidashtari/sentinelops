@@ -1,5 +1,7 @@
 # SentinelOps
 
+[![API CI](https://github.com/vahidashtari/sentinelops/actions/workflows/api-ci.yml/badge.svg?branch=main)](https://github.com/vahidashtari/sentinelops/actions/workflows/api-ci.yml)
+
 SentinelOps is a production-minded uptime monitoring and incident management
 platform. It checks HTTP services, stores availability and latency results, and
 opens or resolves incidents based on consecutive failures and recoveries.
@@ -15,7 +17,8 @@ Three consecutive failures open an incident and two consecutive successes
 resolve it. Dashboard-ready APIs expose each service's current state and a
 paginated check history without duplicating derived state in the database.
 PostgreSQL remains the source of truth and its schema is managed through
-Alembic migrations.
+Alembic migrations. GitHub Actions validates API quality, tests, and migration
+consistency before changes reach the protected `main` branch.
 
 ## MVP goals
 
