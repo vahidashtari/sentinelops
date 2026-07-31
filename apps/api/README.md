@@ -128,6 +128,24 @@ Returns all registered services in creation order.
 curl http://127.0.0.1:8000/services
 ```
 
+### `GET /services/overview`
+
+Returns dashboard-ready service rows. Each row includes the service fields and
+the latest check timestamp, HTTP status code, response time, and a derived
+`current_status`:
+
+- `paused` when monitoring is disabled
+- `unknown` when an active service has never been checked
+- `up` when the latest check succeeded
+- `down` when the latest check failed
+
+```bash
+curl http://127.0.0.1:8000/services/overview
+```
+
+The latest check for every service is selected in one database query, avoiding
+one extra query per dashboard row.
+
 ### `GET /services/{service_id}`
 
 Returns one service by UUID. An unknown UUID returns `404 Not Found`.
@@ -174,6 +192,19 @@ same database transaction. Three consecutive failures open an incident at the
 first failure's timestamp. Two consecutive successes resolve that incident at
 the latest recovery check's timestamp.
 
+### `GET /services/{service_id}/checks`
+
+Returns one service's check history in reverse chronological order. Pagination
+uses `limit` (default `50`, maximum `100`) and `offset` (default `0`):
+
+```bash
+curl "http://127.0.0.1:8000/services/SERVICE_UUID/checks?limit=20&offset=0"
+```
+
+The response contains `items`, `total`, `limit`, and `offset`. An unknown
+service returns `404 Not Found`, while invalid pagination values return `422
+Unprocessable Entity`.
+
 ### `GET /incidents`
 
 Returns incidents in reverse chronological order. Results can be filtered by
@@ -215,6 +246,8 @@ docker compose -f infra/compose.yaml logs -f worker scheduler
 - Pydantic schemas validate HTTP input and define public responses.
 - The router translates HTTP requests and domain errors.
 - `ServiceRepository` contains service persistence operations.
+- The service overview is a read model derived from service activity and the
+  latest check instead of a second stored copy of current state.
 - `HttpChecker` owns DNS validation, outbound HTTP behavior, and result
   classification.
 - `CheckResultRepository` persists a completed outcome without knowing how the

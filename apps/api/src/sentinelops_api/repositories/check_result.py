@@ -45,6 +45,27 @@ class CheckResultRepository:
         )
         return list(result.all())
 
+    async def list_history(
+        self,
+        service_id: uuid.UUID,
+        *,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[CheckResult], int]:
+        total = await self.session.scalar(
+            select(func.count(CheckResult.id)).where(
+                CheckResult.service_id == service_id
+            )
+        )
+        result = await self.session.scalars(
+            select(CheckResult)
+            .where(CheckResult.service_id == service_id)
+            .order_by(CheckResult.checked_at.desc(), CheckResult.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(result.all()), total or 0
+
     async def is_due(self, service: Service, now: datetime) -> bool:
         """Return whether a service has waited its configured interval."""
 

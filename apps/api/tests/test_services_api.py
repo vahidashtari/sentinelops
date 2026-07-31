@@ -277,3 +277,186 @@ def test_create_service_rejects_url_credentials(client: TestClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_service_overview_is_empty_initially(client: TestClient) -> None:
+    response = client.get("/services/overview")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_service_overview_marks_unchecked_service_as_unknown(
+    client: TestClient,
+) -> None:
+    created_service = create_service(client)
+
+    response = client.get("/services/overview")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            **created_service,
+            "current_status": "unknown",
+            "last_checked_at": None,
+            "last_response_time_ms": None,
+            "last_status_code": None,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected_status"),
+    [
+        (
+            HealthCheckOutcome(
+                status=CheckStatus.SUCCESS,
+                status_code=204,
+                response_time_ms=37,
+                error_message=None,
+            ),
+            "up",
+        ),
+        (
+            HealthCheckOutcome(
+                status=CheckStatus.FAILURE,
+                status_code=503,
+                response_time_ms=81,
+                error_message="Service unavailable.",
+            ),
+            "down",
+        ),
+    ],
+)
+def test_service_overview_uses_latest_check(
+    client: TestClient,
+    outcome: HealthCheckOutcome,
+    expected_status: str,
+) -> None:
+    created_service = create_service(client)
+
+    class StubChecker:
+        async def check(self, _url: str) -> HealthCheckOutcome:
+            return outcome
+
+    client.app.dependency_overrides[get_http_checker] = StubChecker
+    check_response = client.post(f"/services/{created_service['id']}/checks")
+
+    response = client.get("/services/overview")
+
+    assert check_response.status_code == 201
+    assert response.status_code == 200
+    overview = response.json()[0]
+    assert overview["current_status"] == expected_status
+    assert overview["last_checked_at"] == check_response.json()["checked_at"]
+    assert overview["last_response_time_ms"] == outcome.response_time_ms
+    assert overview["last_status_code"] == outcome.status_code
+
+
+def test_service_overview_marks_inactive_service_as_paused(
+    client: TestClient,
+) -> None:
+    created_service = create_service(client)
+
+    class SuccessfulChecker:
+        async def check(self, _url: str) -> HealthCheckOutcome:
+            return HealthCheckOutcome(
+                status=CheckStatus.SUCCESS,
+                status_code=200,
+                response_time_ms=24,
+                error_message=None,
+            )
+
+    client.app.dependency_overrides[get_http_checker] = SuccessfulChecker
+    client.post(f"/services/{created_service['id']}/checks")
+    client.patch(
+        f"/services/{created_service['id']}",
+        json={"is_active": False},
+    )
+
+    response = client.get("/services/overview")
+
+    assert response.status_code == 200
+    assert response.json()[0]["current_status"] == "paused"
+    assert response.json()[0]["last_status_code"] == 200
+
+
+def test_check_history_is_newest_first_and_paginated(client: TestClient) -> None:
+    created_service = create_service(client)
+    outcomes = iter(
+        [
+            HealthCheckOutcome(
+                status=CheckStatus.SUCCESS,
+                status_code=200,
+                response_time_ms=10,
+                error_message=None,
+            ),
+            HealthCheckOutcome(
+                status=CheckStatus.FAILURE,
+                status_code=500,
+                response_time_ms=20,
+                error_message="Server error.",
+            ),
+        ]
+    )
+
+    class SequenceChecker:
+        async def check(self, _url: str) -> HealthCheckOutcome:
+            return next(outcomes)
+
+    client.app.dependency_overrides[get_http_checker] = SequenceChecker
+    first_check = client.post(f"/services/{created_service['id']}/checks").json()
+    second_check = client.post(f"/services/{created_service['id']}/checks").json()
+
+    first_page = client.get(
+        f"/services/{created_service['id']}/checks",
+        params={"limit": 1, "offset": 0},
+    )
+    second_page = client.get(
+        f"/services/{created_service['id']}/checks",
+        params={"limit": 1, "offset": 1},
+    )
+
+    assert first_page.status_code == 200
+    assert first_page.json() == {
+        "items": [second_check],
+        "total": 2,
+        "limit": 1,
+        "offset": 0,
+    }
+    assert second_page.status_code == 200
+    assert second_page.json() == {
+        "items": [first_check],
+        "total": 2,
+        "limit": 1,
+        "offset": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+    ],
+)
+def test_check_history_rejects_invalid_pagination(
+    client: TestClient,
+    query: dict[str, int],
+) -> None:
+    created_service = create_service(client)
+
+    response = client.get(
+        f"/services/{created_service['id']}/checks",
+        params=query,
+    )
+
+    assert response.status_code == 422
+
+
+def test_check_history_returns_not_found(client: TestClient) -> None:
+    response = client.get(f"/services/{uuid.uuid4()}/checks")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Service not found."}

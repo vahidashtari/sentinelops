@@ -1,9 +1,10 @@
 import uuid
 from collections.abc import Sequence
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from sentinelops_api.dependencies import (
+    CheckResultRepositoryDependency,
     HttpCheckerDependency,
     MonitoringServiceDependency,
     ServiceRepositoryDependency,
@@ -15,8 +16,10 @@ from sentinelops_api.exceptions import (
 )
 from sentinelops_api.models import CheckResult, Service
 from sentinelops_api.schemas import (
+    CheckHistoryRead,
     CheckResultRead,
     ServiceCreate,
+    ServiceOverviewRead,
     ServiceRead,
     ServiceUpdate,
 )
@@ -54,6 +57,17 @@ async def list_services(
     return await repository.list_all()
 
 
+@router.get(
+    "/overview",
+    response_model=list[ServiceOverviewRead],
+    summary="List dashboard-ready service states",
+)
+async def list_service_overview(
+    repository: ServiceRepositoryDependency,
+) -> list[ServiceOverviewRead]:
+    return await repository.list_overview()
+
+
 @router.post(
     "/{service_id}/checks",
     response_model=CheckResultRead,
@@ -83,6 +97,32 @@ async def run_service_check(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         ) from error
+
+
+@router.get(
+    "/{service_id}/checks",
+    response_model=CheckHistoryRead,
+    summary="List a service's check history",
+)
+async def list_service_checks(
+    service_id: uuid.UUID,
+    service_repository: ServiceRepositoryDependency,
+    check_result_repository: CheckResultRepositoryDependency,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> CheckHistoryRead:
+    await _get_service_or_404(service_id, service_repository)
+    items, total = await check_result_repository.list_history(
+        service_id,
+        limit=limit,
+        offset=offset,
+    )
+    return CheckHistoryRead(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get(

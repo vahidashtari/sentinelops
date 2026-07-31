@@ -1,13 +1,21 @@
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sentinelops_api.exceptions import ServiceAlreadyExistsError
-from sentinelops_api.models import Service
-from sentinelops_api.schemas import ServiceCreate, ServiceUpdate
+from sentinelops_api.models import CheckResult, Service
+from sentinelops_api.schemas import (
+    CheckStatus,
+    ServiceCreate,
+    ServiceOverviewRead,
+    ServiceRead,
+    ServiceStatus,
+    ServiceUpdate,
+)
 
 
 class ServiceRepository:
@@ -41,6 +49,52 @@ class ServiceRepository:
             select(Service).order_by(Service.created_at.asc(), Service.id.asc())
         )
         return result.all()
+
+    async def list_overview(self) -> list[ServiceOverviewRead]:
+        """Return every service with one efficiently selected latest check."""
+
+        ranked_checks = select(
+            CheckResult.service_id.label("service_id"),
+            CheckResult.status.label("check_status"),
+            CheckResult.status_code.label("status_code"),
+            CheckResult.response_time_ms.label("response_time_ms"),
+            CheckResult.checked_at.label("checked_at"),
+            func.row_number()
+            .over(
+                partition_by=CheckResult.service_id,
+                order_by=(CheckResult.checked_at.desc(), CheckResult.id.desc()),
+            )
+            .label("position"),
+        ).subquery()
+        statement = (
+            select(
+                Service,
+                ranked_checks.c.check_status,
+                ranked_checks.c.status_code,
+                ranked_checks.c.response_time_ms,
+                ranked_checks.c.checked_at,
+            )
+            .outerjoin(
+                ranked_checks,
+                and_(
+                    ranked_checks.c.service_id == Service.id,
+                    ranked_checks.c.position == 1,
+                ),
+            )
+            .order_by(Service.created_at.asc(), Service.id.asc())
+        )
+        rows = (await self.session.execute(statement)).all()
+
+        return [
+            _build_service_overview(
+                service,
+                check_status=check_status,
+                status_code=status_code,
+                response_time_ms=response_time_ms,
+                checked_at=checked_at,
+            )
+            for service, check_status, status_code, response_time_ms, checked_at in rows
+        ]
 
     async def get_by_id(self, service_id: uuid.UUID) -> Service | None:
         return await self.session.get(Service, service_id)
@@ -89,3 +143,30 @@ class ServiceRepository:
 
         service_id = await self.session.scalar(statement)
         return service_id is not None
+
+
+def _build_service_overview(
+    service: Service,
+    *,
+    check_status: str | None,
+    status_code: int | None,
+    response_time_ms: int | None,
+    checked_at: datetime | None,
+) -> ServiceOverviewRead:
+    if not service.is_active:
+        current_status = ServiceStatus.PAUSED
+    elif check_status == CheckStatus.SUCCESS.value:
+        current_status = ServiceStatus.UP
+    elif check_status == CheckStatus.FAILURE.value:
+        current_status = ServiceStatus.DOWN
+    else:
+        current_status = ServiceStatus.UNKNOWN
+
+    service_data = ServiceRead.model_validate(service).model_dump()
+    return ServiceOverviewRead(
+        **service_data,
+        current_status=current_status,
+        last_checked_at=checked_at,
+        last_response_time_ms=response_time_ms,
+        last_status_code=status_code,
+    )

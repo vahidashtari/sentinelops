@@ -24,3 +24,12 @@ class CheckResultRead(BaseModel):
     response_time_ms: int
     error_message: str | None
     checked_at: datetime
+
+
+class CheckHistoryRead(BaseModel):
+    """One offset-based page of service check history."""
+
+    items: list[CheckResultRead]
+    total: int
+    limit: int
+    offset: int
