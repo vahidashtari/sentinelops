@@ -90,6 +90,30 @@ contains no external integration, so local development never sends unexpected
 messages. A deployed environment should supply a separate secret-backed
 receiver configuration for email or chat.
 
+### Slack notifications
+
+Slack notifications are opt-in. Create an incoming webhook for the destination
+channel, then copy the example secret file and replace its placeholder with the
+webhook URL:
+
+```bash
+cp infra/secrets/slack_webhook_url.example infra/secrets/slack_webhook_url
+```
+
+The real `infra/secrets/slack_webhook_url` file is ignored by Git. Never commit
+or paste the webhook URL into Compose or Alertmanager YAML. Start the stack with
+the Slack override only after the secret exists:
+
+```bash
+docker compose -f infra/compose.yaml -f infra/compose.slack.yaml up -d --build --force-recreate alertmanager prometheus
+```
+
+Warnings and critical alerts go to the webhook's configured channel. Firing and
+resolved notifications are both sent; Alertmanager still groups and throttles
+repeats using the route intervals in the Slack configuration. Return to the
+local UI-only receiver by starting Alertmanager again with only the base Compose
+file.
+
 Grafana provisions the Prometheus datasource and the **SentinelOps API
 Overview** dashboard at startup. No browser setup is required. Anonymous users
 have view-only local access, and automatic suggested-plugin downloads are
@@ -112,6 +136,7 @@ Validate the Prometheus configuration inside the running container:
 docker compose -f infra/compose.yaml exec prometheus promtool check config /etc/prometheus/prometheus.yml
 docker compose -f infra/compose.yaml exec prometheus promtool test rules /etc/prometheus/tests/api-alerts.test.yml
 docker compose -f infra/compose.yaml exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+docker compose -f infra/compose.yaml exec alertmanager amtool check-config /etc/alertmanager/alertmanager.slack.yml
 ```
 
 Prometheus, Alertmanager, and Grafana data use named volumes, so
