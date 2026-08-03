@@ -57,6 +57,12 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --dev
 
+      - name: Validate observability configuration
+        working-directory: .
+        run: |
+          docker compose -f infra/compose.yaml config --quiet
+          jq empty infra/grafana/dashboards/api-overview.json
+
       - name: Lint API
         run: uv run ruff check .
 

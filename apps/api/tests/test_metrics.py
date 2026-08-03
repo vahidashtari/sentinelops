@@ -23,6 +23,7 @@ def test_metrics_exposes_api_and_runtime_information() -> None:
 def test_metrics_records_route_template_status_and_duration() -> None:
     with TestClient(create_app()) as client:
         assert client.get("/health").status_code == 200
+        assert client.get("/openapi.json").status_code == 200
         assert client.get("/not-found").status_code == 404
         assert client.get("/services/not-a-uuid").status_code == 422
         response = client.get("/metrics")
@@ -33,27 +34,28 @@ def test_metrics_records_route_template_status_and_duration() -> None:
         for sample in request_samples
         if sample.name == "sentinelops_http_requests_total"
     }
-    assert ("GET", "/health", "200") in request_labels
+    assert ("GET", "/openapi.json", "200") in request_labels
     assert ("GET", "unmatched", "404") in request_labels
     assert ("GET", "/services/{service_id}", "422") in request_labels
     assert not any("not-a-uuid" in labels[1] for labels in request_labels)
+    assert not any(labels[1] == "/health" for labels in request_labels)
     assert not any(labels[1] == "/metrics" for labels in request_labels)
 
     duration_samples = metric_samples(
         response.text, "sentinelops_http_request_duration_seconds"
     )
-    health_count = next(
+    openapi_count = next(
         sample
         for sample in duration_samples
         if sample.name == "sentinelops_http_request_duration_seconds_count"
-        and sample.labels == {"method": "GET", "route": "/health"}
+        and sample.labels == {"method": "GET", "route": "/openapi.json"}
     )
-    assert health_count.value == 1
+    assert openapi_count.value == 1
 
 
 def test_metrics_in_progress_returns_to_zero() -> None:
     with TestClient(create_app()) as client:
-        client.get("/health")
+        client.get("/openapi.json")
         response = client.get("/metrics")
 
     in_progress = metric_samples(response.text, "sentinelops_http_requests_in_progress")

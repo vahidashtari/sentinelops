@@ -29,13 +29,13 @@ docker compose -f infra/compose.yaml down
 
 The named Docker volume keeps PostgreSQL data between container restarts.
 
-## Redis and scheduled workers
+## Complete local stack
 
 Redis uses the official Redis 7.2 image and is exposed only on host port `6380`
 to avoid a common local `6379` conflict. It transports Celery messages; it does
 not replace PostgreSQL as the system of record.
 
-Start the complete local background stack:
+Start the complete local stack:
 
 ```bash
 docker compose -f infra/compose.yaml up -d --build
@@ -43,9 +43,12 @@ docker compose -f infra/compose.yaml up -d --build
 
 The stack contains:
 
+- one FastAPI process exposed at <http://127.0.0.1:8000>
 - one Redis broker with append-only persistence and a health check
 - one non-root Celery worker with concurrency `1`
 - one Celery Beat scheduler
+- Prometheus at <http://127.0.0.1:9090>
+- Grafana at <http://127.0.0.1:3000>
 
 Only one Beat scheduler should run for this schedule. Multiple Beat instances
 would publish duplicate dispatcher tasks.
@@ -53,7 +56,7 @@ would publish duplicate dispatcher tasks.
 Inspect logs:
 
 ```bash
-docker compose -f infra/compose.yaml logs -f worker scheduler
+docker compose -f infra/compose.yaml logs -f api worker scheduler prometheus grafana
 ```
 
 Stop containers without removing PostgreSQL or Redis volumes:
@@ -61,3 +64,34 @@ Stop containers without removing PostgreSQL or Redis volumes:
 ```bash
 docker compose -f infra/compose.yaml down
 ```
+
+## Prometheus and Grafana
+
+Prometheus scrapes the API's `/metrics` endpoint every five seconds and retains
+local data for seven days. Its configuration is stored in
+`infra/prometheus/prometheus.yml`.
+
+Grafana provisions the Prometheus datasource and the **SentinelOps API
+Overview** dashboard at startup. No browser setup is required. Anonymous users
+have view-only local access, and automatic suggested-plugin downloads are
+disabled so startup is reproducible. Use `admin` and the local development
+password `sentinelops` to sign in. Override that password before startup when
+needed:
+
+```bash
+GRAFANA_ADMIN_PASSWORD=choose-a-local-password docker compose -f infra/compose.yaml up -d --build
+```
+
+The committed password fallback and anonymous access are local-development
+defaults only. A deployed environment must supply a secret, disable anonymous
+access unless it is intentional, and place Grafana and Prometheus behind an
+authenticated private network or reverse proxy.
+
+Validate the Prometheus configuration inside the running container:
+
+```bash
+docker compose -f infra/compose.yaml exec prometheus promtool check config /etc/prometheus/prometheus.yml
+```
+
+Prometheus and Grafana data use named volumes, so `docker compose down` keeps
+them. Add `--volumes` only when intentionally resetting all local stack data.

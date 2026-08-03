@@ -67,7 +67,7 @@ class HttpMetricsMiddleware:
         self,
         app: ASGIApp,
         metrics: ApiMetrics,
-        excluded_paths: frozenset[str] = frozenset({"/metrics"}),
+        excluded_paths: frozenset[str] = frozenset({"/health", "/metrics"}),
     ) -> None:
         self.app = app
         self.metrics = metrics

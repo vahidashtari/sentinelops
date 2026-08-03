@@ -110,8 +110,9 @@ HTTP requests.
 ### `GET /metrics`
 
 Exposes Prometheus-compatible metrics for the API process. This endpoint is
-intentionally omitted from the OpenAPI schema and does not record its own scrape
-requests.
+intentionally omitted from the OpenAPI schema. Scrape requests and health probes
+are excluded from HTTP traffic metrics so infrastructure polling does not distort
+application usage.
 
 ```bash
 curl http://127.0.0.1:8000/metrics

@@ -12,6 +12,9 @@ development and coordinated changes simple.
 flowchart LR
     User["Developer or administrator"] --> Web["React dashboard"]
     Web --> API["FastAPI service"]
+    User --> Grafana["Grafana dashboards"]
+    Grafana --> Prometheus["Prometheus"]
+    Prometheus -->|"Scrape /metrics"| API
     API --> Database[("PostgreSQL")]
     Scheduler["Celery Beat scheduler"] --> Database
     Scheduler --> Queue[("Redis")]
@@ -76,13 +79,23 @@ remains the owner of monitoring and incident state.
 Each API process owns an isolated Prometheus registry. A lightweight ASGI
 middleware records completed request counts, duration histograms, and in-flight
 request gauges. Metrics use route templates rather than concrete resource IDs,
-which prevents unbounded label cardinality. The scrape endpoint excludes itself
-so Prometheus polling does not distort application traffic.
+which prevents unbounded label cardinality. The scrape endpoint and health
+probes are excluded so infrastructure polling does not distort application
+traffic.
 
 In-memory metrics describe only the API process that exposes them. Celery worker
 and scheduler telemetry must be exported from those processes or sent through
 an OpenTelemetry Collector; the API cannot reliably report another process's
 memory-only counters.
+
+### Prometheus and Grafana
+
+Prometheus pulls API metrics over the private Compose network every five
+seconds and persists seven days of local time-series data. Grafana queries
+Prometheus through a provisioned server-side datasource; browsers never need
+direct network access to Prometheus. Dashboard and datasource definitions are
+versioned with the application so a fresh environment reproduces the same
+operational view without manual setup.
 
 ### Redis
 
