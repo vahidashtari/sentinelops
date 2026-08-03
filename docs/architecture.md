@@ -11,7 +11,7 @@ development and coordinated changes simple.
 ```mermaid
 flowchart LR
     User["Developer or administrator"] --> Web["React dashboard"]
-    Web --> API["FastAPI service"]
+    Web -->|"Proxy /api"| API["FastAPI service"]
     User --> Grafana["Grafana dashboards"]
     Grafana --> Prometheus["Prometheus"]
     Prometheus -->|"Scrape /metrics"| API
@@ -32,6 +32,8 @@ flowchart LR
 - Presents services, check history, and incidents.
 - Sends validated user actions to the API.
 - Does not contain incident or monitoring business rules.
+- Compiles to static assets served by an unprivileged Caddy container in
+  production, with same-origin API proxying configured at runtime.
 
 ### API
 
@@ -104,6 +106,15 @@ Alertmanager. Alertmanager groups repeated instances, controls notification
 frequency, and stores local silences. The development receiver intentionally
 does not contact an external system; production notification destinations and
 their credentials belong in a deployment-specific secret-backed configuration.
+
+### Container release
+
+The API, worker, and scheduler share one Python image and select their process
+through different runtime commands. The web image uses a multi-stage build and
+contains only compiled assets plus Caddy. Release tags publish both images to
+GitHub Container Registry with immutable version and commit tags, BuildKit
+provenance, and software bills of materials. Pull requests build the images but
+cannot write packages, keeping untrusted changes away from registry credentials.
 
 ### Redis
 
@@ -209,4 +220,5 @@ connection.
 10. Scrape and visualize system metrics with Prometheus and Grafana.
 11. Detect, group, and silence operational alerts with Prometheus and
     Alertmanager.
-12. Add deployment automation.
+12. Build and publish versioned production containers.
+13. Deploy released containers with migrations, health checks, and rollback.

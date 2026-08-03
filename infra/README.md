@@ -44,6 +44,7 @@ docker compose -f infra/compose.yaml up -d --build
 The stack contains:
 
 - one FastAPI process exposed at <http://127.0.0.1:8000>
+- one production-built React dashboard at <http://127.0.0.1:8080>
 - one Redis broker with append-only persistence and a health check
 - one non-root Celery worker with concurrency `1`
 - one Celery Beat scheduler
@@ -54,10 +55,15 @@ The stack contains:
 Only one Beat scheduler should run for this schedule. Multiple Beat instances
 would publish duplicate dispatcher tasks.
 
+The production web container serves the compiled React application through
+Caddy. Requests under `/api` are proxied to the API over the private Compose
+network, so browsers use one origin and the API does not need broad CORS rules.
+Override `API_UPSTREAM` when the backend has a different internal address.
+
 Inspect logs:
 
 ```bash
-docker compose -f infra/compose.yaml logs -f api worker scheduler prometheus alertmanager grafana
+docker compose -f infra/compose.yaml logs -f web api worker scheduler prometheus alertmanager grafana
 ```
 
 Stop containers without removing PostgreSQL or Redis volumes:

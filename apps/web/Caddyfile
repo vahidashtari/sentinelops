@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+	servers :8080 {
+		protocols h1
+	}
+}
+
+:8080 {
+	log
+	encode zstd gzip
+
+	header {
+		-Server
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+	}
+
+	handle_path /api/* {
+		reverse_proxy {$API_UPSTREAM:http://api:8000}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
