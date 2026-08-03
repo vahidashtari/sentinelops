@@ -12,7 +12,7 @@ def test_health_returns_api_readiness() -> None:
     assert response.json() == {
         "status": "ok",
         "service": "sentinelops-api",
-        "version": "0.3.0",
+        "version": "0.4.0",
     }
 
 
