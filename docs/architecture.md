@@ -12,6 +12,11 @@ development and coordinated changes simple.
 flowchart LR
     User["Developer or administrator"] --> Web["React dashboard"]
     Web --> API["FastAPI service"]
+    User --> Grafana["Grafana dashboards"]
+    Grafana --> Prometheus["Prometheus"]
+    Prometheus -->|"Scrape /metrics"| API
+    Prometheus -->|"Forward firing alerts"| Alertmanager["Alertmanager"]
+    User -->|"Inspect and silence alerts"| Alertmanager
     API --> Database[("PostgreSQL")]
     Scheduler["Celery Beat scheduler"] --> Database
     Scheduler --> Queue[("Redis")]
@@ -70,6 +75,35 @@ returned newest first with bounded offset pagination.
 The React client uses hash-based routes for overview, service history, and
 incidents. This keeps deep links compatible with static hosting while the API
 remains the owner of monitoring and incident state.
+
+### API observability
+
+Each API process owns an isolated Prometheus registry. A lightweight ASGI
+middleware records completed request counts, duration histograms, and in-flight
+request gauges. Metrics use route templates rather than concrete resource IDs,
+which prevents unbounded label cardinality. The scrape endpoint and health
+probes are excluded so infrastructure polling does not distort application
+traffic.
+
+In-memory metrics describe only the API process that exposes them. Celery worker
+and scheduler telemetry must be exported from those processes or sent through
+an OpenTelemetry Collector; the API cannot reliably report another process's
+memory-only counters.
+
+### Prometheus, Alertmanager, and Grafana
+
+Prometheus pulls API metrics over the private Compose network every five
+seconds and persists seven days of local time-series data. Grafana queries
+Prometheus through a provisioned server-side datasource; browsers never need
+direct network access to Prometheus. Dashboard and datasource definitions are
+versioned with the application so a fresh environment reproduces the same
+operational view without manual setup.
+
+Prometheus evaluates versioned alert rules and forwards firing alerts to
+Alertmanager. Alertmanager groups repeated instances, controls notification
+frequency, and stores local silences. The development receiver intentionally
+does not contact an external system; production notification destinations and
+their credentials belong in a deployment-specific secret-backed configuration.
 
 ### Redis
 
@@ -171,4 +205,8 @@ connection.
 6. Implement incident rules and tests.
 7. Add dashboard-ready service overview and check-history APIs.
 8. Build the React dashboard with overview, history, and incident views.
-9. Add observability and deployment automation.
+9. Expose bounded-cardinality API metrics.
+10. Scrape and visualize system metrics with Prometheus and Grafana.
+11. Detect, group, and silence operational alerts with Prometheus and
+    Alertmanager.
+12. Add deployment automation.

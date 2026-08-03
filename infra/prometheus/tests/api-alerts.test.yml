@@ -1,0 +1,111 @@
+rule_files:
+  - /etc/prometheus/rules/api-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: API down becomes critical after one minute
+    interval: 1m
+    input_series:
+      - series: 'up{job="sentinelops-api", instance="api:8000"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SentinelOpsApiDown
+        exp_alerts:
+          - exp_labels:
+              alertname: SentinelOpsApiDown
+              component: api
+              instance: api:8000
+              job: sentinelops-api
+              severity: critical
+            exp_annotations:
+              summary: SentinelOps API is unavailable
+              description: Prometheus has been unable to scrape the SentinelOps API for one minute.
+
+  - name: sustained server errors trigger a warning
+    interval: 1m
+    input_series:
+      - series: 'sentinelops_http_requests_total{job="sentinelops-api", status_code="200"}'
+        values: '0+90x12'
+      - series: 'sentinelops_http_requests_total{job="sentinelops-api", status_code="500"}'
+        values: '0+10x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              alertname: SentinelOpsApiHighErrorRate
+              component: api
+              severity: warning
+            exp_annotations:
+              summary: SentinelOps API has a high server error rate
+              description: More than 5% of API requests have returned 5xx responses for five minutes.
+
+  - name: sustained p95 latency triggers a warning
+    interval: 1m
+    input_series:
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="1"}'
+        values: '0+0x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="2.5"}'
+        values: '0+100x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="+Inf"}'
+        values: '0+100x12'
+      - series: 'sentinelops_http_request_duration_seconds_count{job="sentinelops-api"}'
+        values: '0+100x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighLatency
+        exp_alerts:
+          - exp_labels:
+              alertname: SentinelOpsApiHighLatency
+              component: api
+              severity: warning
+            exp_annotations:
+              summary: SentinelOps API latency is high
+              description: API p95 request latency has remained above one second for five minutes.
+
+  - name: healthy API stays quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="sentinelops-api", instance="api:8000"}'
+        values: '1+0x12'
+      - series: 'sentinelops_http_requests_total{job="sentinelops-api", status_code="200"}'
+        values: '0+100x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="0.5"}'
+        values: '0+100x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="+Inf"}'
+        values: '0+100x12'
+      - series: 'sentinelops_http_request_duration_seconds_count{job="sentinelops-api"}'
+        values: '0+100x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SentinelOpsApiDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighErrorRate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighLatency
+        exp_alerts: []
+
+  - name: sparse traffic does not create noisy alerts
+    interval: 1m
+    input_series:
+      - series: 'sentinelops_http_requests_total{job="sentinelops-api", status_code="500"}'
+        values: '0+1x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="1"}'
+        values: '0+0x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="2.5"}'
+        values: '0+1x12'
+      - series: 'sentinelops_http_request_duration_seconds_bucket{job="sentinelops-api", le="+Inf"}'
+        values: '0+1x12'
+      - series: 'sentinelops_http_request_duration_seconds_count{job="sentinelops-api"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighErrorRate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: SentinelOpsApiHighLatency
+        exp_alerts: []

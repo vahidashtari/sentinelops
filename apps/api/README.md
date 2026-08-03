@@ -107,6 +107,30 @@ HTTP requests.
 }
 ```
 
+### `GET /metrics`
+
+Exposes Prometheus-compatible metrics for the API process. This endpoint is
+intentionally omitted from the OpenAPI schema. Scrape requests and health probes
+are excluded from HTTP traffic metrics so infrastructure polling does not distort
+application usage.
+
+```bash
+curl http://127.0.0.1:8000/metrics
+```
+
+The application metrics include:
+
+- `sentinelops_api_info`: the running API version
+- `sentinelops_http_requests_total`: completed requests by method, route, and
+  status code
+- `sentinelops_http_request_duration_seconds`: request latency histogram
+- `sentinelops_http_requests_in_progress`: requests currently being processed
+- standard Python runtime, garbage collection, and supported process metrics
+
+Dynamic URL values are represented by their route templates. For example,
+`/services/8c...` is recorded as `/services/{service_id}`. This keeps the number
+of Prometheus label combinations bounded as services are added.
+
 ### `POST /services`
 
 Validates and registers a monitored HTTP service.

@@ -19,7 +19,9 @@ resolve it. Dashboard-ready APIs expose each service's current state and a
 paginated check history without duplicating derived state in the database.
 PostgreSQL remains the source of truth and its schema is managed through
 Alembic migrations. GitHub Actions validates API quality, tests, and migration
-consistency before changes reach the protected `main` branch.
+consistency before changes reach the protected `main` branch. The API exposes
+Prometheus-compatible request, latency, runtime, and build metrics with bounded
+route labels.
 
 The React dashboard now consumes the service overview, paginated check-history,
 and incident read models. It presents responsive summary metrics, service
@@ -45,7 +47,7 @@ The detailed scope and acceptance criteria are in
 - Database: PostgreSQL with SQLAlchemy and Alembic
 - Background jobs: Celery Beat, Celery workers, and Redis
 - Local infrastructure: Docker Compose
-- Observability: OpenTelemetry, Prometheus, and Grafana
+- Observability: OpenTelemetry, Prometheus, Alertmanager, and Grafana
 
 ## Repository structure
 

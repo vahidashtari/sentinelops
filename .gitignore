@@ -25,4 +25,5 @@ __pycache__/
 
 # Local infrastructure data
 .data/
-
+infra/secrets/*
+!infra/secrets/*.example
