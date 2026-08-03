@@ -23,4 +23,6 @@ RUN groupadd --gid 10001 sentinelops \
 
 USER sentinelops
 
-CMD ["celery", "-A", "sentinelops_api.worker.celery_app:celery_app", "worker", "--loglevel=INFO"]
+EXPOSE 8000
+
+CMD ["fastapi", "run", "src/sentinelops_api/main.py", "--host", "0.0.0.0", "--port", "8000"]

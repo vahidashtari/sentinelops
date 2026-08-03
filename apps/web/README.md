@@ -29,6 +29,17 @@ Set `VITE_API_BASE_URL` when a deployed environment exposes the API at a
 different base URL. A same-origin reverse proxy is the preferred production
 setup.
 
+## Run the production image
+
+The multi-stage Docker build compiles the dashboard and copies only the static
+assets into an unprivileged Caddy image. Caddy serves the SPA on port `8080` and
+proxies `/api` to the runtime `API_UPSTREAM` value.
+
+```bash
+docker build -t sentinelops-web .
+docker run --rm -p 8080:8080 -e API_UPSTREAM=http://host.docker.internal:8000 sentinelops-web
+```
+
 ## Quality checks
 
 ```bash

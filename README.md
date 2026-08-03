@@ -2,6 +2,7 @@
 
 [![API CI](https://github.com/vahidashtari/sentinelops/actions/workflows/api-ci.yml/badge.svg?branch=main)](https://github.com/vahidashtari/sentinelops/actions/workflows/api-ci.yml)
 [![Web CI](https://github.com/vahidashtari/sentinelops/actions/workflows/web-ci.yml/badge.svg?branch=main)](https://github.com/vahidashtari/sentinelops/actions/workflows/web-ci.yml)
+[![Container Release](https://github.com/vahidashtari/sentinelops/actions/workflows/container-release.yml/badge.svg)](https://github.com/vahidashtari/sentinelops/actions/workflows/container-release.yml)
 
 SentinelOps is a production-minded uptime monitoring and incident management
 platform. It checks HTTP services, stores availability and latency results, and
@@ -22,6 +23,11 @@ Alembic migrations. GitHub Actions validates API quality, tests, and migration
 consistency before changes reach the protected `main` branch. The API exposes
 Prometheus-compatible request, latency, runtime, and build metrics with bounded
 route labels.
+
+Release tags build immutable API and web images in GitHub Actions and publish
+them to GitHub Container Registry with version, commit, provenance, and SBOM
+metadata. Pull requests build both production Dockerfiles without registry
+write access.
 
 The React dashboard now consumes the service overview, paginated check-history,
 and incident read models. It presents responsive summary metrics, service
@@ -47,6 +53,7 @@ The detailed scope and acceptance criteria are in
 - Database: PostgreSQL with SQLAlchemy and Alembic
 - Background jobs: Celery Beat, Celery workers, and Redis
 - Local infrastructure: Docker Compose
+- Container registry: GitHub Container Registry
 - Observability: OpenTelemetry, Prometheus, Alertmanager, and Grafana
 
 ## Repository structure
@@ -67,6 +74,12 @@ sentinelops/
 
 See [docs/architecture.md](docs/architecture.md) for responsibilities, data
 flow, and the planned evolution of the system.
+
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md) for the container release model,
+image tags, verification commands, and the boundary between releasing an
+artifact and deploying it to an environment.
 
 ## Start the API
 
