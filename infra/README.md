@@ -48,6 +48,7 @@ The stack contains:
 - one non-root Celery worker with concurrency `1`
 - one Celery Beat scheduler
 - Prometheus at <http://127.0.0.1:9090>
+- Alertmanager at <http://127.0.0.1:9093>
 - Grafana at <http://127.0.0.1:3000>
 
 Only one Beat scheduler should run for this schedule. Multiple Beat instances
@@ -56,7 +57,7 @@ would publish duplicate dispatcher tasks.
 Inspect logs:
 
 ```bash
-docker compose -f infra/compose.yaml logs -f api worker scheduler prometheus grafana
+docker compose -f infra/compose.yaml logs -f api worker scheduler prometheus alertmanager grafana
 ```
 
 Stop containers without removing PostgreSQL or Redis volumes:
@@ -81,9 +82,13 @@ Prometheus also evaluates three API alerts:
 
 The traffic floor on the rate and latency alerts avoids noisy alerts when only
 a handful of requests are present. View pending and firing alerts at
-<http://127.0.0.1:9090/alerts>. These rules detect failures locally; delivering
-notifications to email or chat requires Alertmanager, which is intentionally a
-separate deployment step.
+<http://127.0.0.1:9090/alerts>. Prometheus forwards firing alerts to
+Alertmanager, which groups them by alert name, component, and severity.
+Alertmanager provides local inspection and silencing at
+<http://127.0.0.1:9093>. Its committed `local-ui-only` receiver deliberately
+contains no external integration, so local development never sends unexpected
+messages. A deployed environment should supply a separate secret-backed
+receiver configuration for email or chat.
 
 Grafana provisions the Prometheus datasource and the **SentinelOps API
 Overview** dashboard at startup. No browser setup is required. Anonymous users
@@ -106,7 +111,9 @@ Validate the Prometheus configuration inside the running container:
 ```bash
 docker compose -f infra/compose.yaml exec prometheus promtool check config /etc/prometheus/prometheus.yml
 docker compose -f infra/compose.yaml exec prometheus promtool test rules /etc/prometheus/tests/api-alerts.test.yml
+docker compose -f infra/compose.yaml exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
 ```
 
-Prometheus and Grafana data use named volumes, so `docker compose down` keeps
-them. Add `--volumes` only when intentionally resetting all local stack data.
+Prometheus, Alertmanager, and Grafana data use named volumes, so
+`docker compose down` keeps them. Add `--volumes` only when intentionally
+resetting all local stack data.

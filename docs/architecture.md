@@ -15,6 +15,8 @@ flowchart LR
     User --> Grafana["Grafana dashboards"]
     Grafana --> Prometheus["Prometheus"]
     Prometheus -->|"Scrape /metrics"| API
+    Prometheus -->|"Forward firing alerts"| Alertmanager["Alertmanager"]
+    User -->|"Inspect and silence alerts"| Alertmanager
     API --> Database[("PostgreSQL")]
     Scheduler["Celery Beat scheduler"] --> Database
     Scheduler --> Queue[("Redis")]
@@ -88,7 +90,7 @@ and scheduler telemetry must be exported from those processes or sent through
 an OpenTelemetry Collector; the API cannot reliably report another process's
 memory-only counters.
 
-### Prometheus and Grafana
+### Prometheus, Alertmanager, and Grafana
 
 Prometheus pulls API metrics over the private Compose network every five
 seconds and persists seven days of local time-series data. Grafana queries
@@ -96,6 +98,12 @@ Prometheus through a provisioned server-side datasource; browsers never need
 direct network access to Prometheus. Dashboard and datasource definitions are
 versioned with the application so a fresh environment reproduces the same
 operational view without manual setup.
+
+Prometheus evaluates versioned alert rules and forwards firing alerts to
+Alertmanager. Alertmanager groups repeated instances, controls notification
+frequency, and stores local silences. The development receiver intentionally
+does not contact an external system; production notification destinations and
+their credentials belong in a deployment-specific secret-backed configuration.
 
 ### Redis
 
@@ -199,4 +207,6 @@ connection.
 8. Build the React dashboard with overview, history, and incident views.
 9. Expose bounded-cardinality API metrics.
 10. Scrape and visualize system metrics with Prometheus and Grafana.
-11. Add deployment automation.
+11. Detect, group, and silence operational alerts with Prometheus and
+    Alertmanager.
+12. Add deployment automation.

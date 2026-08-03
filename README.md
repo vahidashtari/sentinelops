@@ -47,7 +47,7 @@ The detailed scope and acceptance criteria are in
 - Database: PostgreSQL with SQLAlchemy and Alembic
 - Background jobs: Celery Beat, Celery workers, and Redis
 - Local infrastructure: Docker Compose
-- Observability: OpenTelemetry, Prometheus, and Grafana
+- Observability: OpenTelemetry, Prometheus, Alertmanager, and Grafana
 
 ## Repository structure
 
