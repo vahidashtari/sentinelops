@@ -1,0 +1,165 @@
+name: Production Deployment
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/deploy-production.yml
+      - apps/api/Dockerfile
+      - infra/alertmanager/**
+      - infra/grafana/**
+      - infra/production/**
+      - infra/prometheus/**
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release tag to deploy, for example v0.4.0
+        required: true
+        type: string
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate deployment package
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate scripts and Compose model
+        shell: bash
+        env:
+          ACME_EMAIL: operator@example.com
+          API_IMAGE: ghcr.io/vahidashtari/sentinelops-api:v0.4.0
+          GRAFANA_ADMIN_PASSWORD: validation-only
+          POSTGRES_PASSWORD: validation-only
+          SITE_ADDRESS: https://sentinelops.example.com
+          WEB_IMAGE: ghcr.io/vahidashtari/sentinelops-web:v0.4.0
+        run: |
+          bash -n infra/production/bootstrap.sh infra/production/deploy.sh
+          shellcheck \
+            infra/production/bootstrap.sh \
+            infra/production/deploy.sh \
+            infra/production/tests/deploy-smoke.sh \
+            infra/production/tests/fixtures/curl \
+            infra/production/tests/fixtures/docker
+          infra/production/tests/deploy-smoke.sh
+          docker compose -f infra/production/compose.yaml config --quiet
+
+      - name: Validate production gateway
+        shell: bash
+        run: |
+          docker run --rm \
+            --env ACME_EMAIL=operator@example.com \
+            --env SITE_ADDRESS=https://sentinelops.example.com \
+            --volume "${PWD}/infra/production/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11.4-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+
+  deploy:
+    name: Deploy production
+    if: github.event_name == 'workflow_dispatch' || vars.PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      RELEASE_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
+      DEPLOY_ROOT: /opt/sentinelops
+    steps:
+      - name: Check out release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
+
+      - name: Validate release
+        shell: bash
+        run: |
+          if [[ ! "${RELEASE_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release version must match vMAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-list -n 1 "${RELEASE_VERSION}")" ]]; then
+            echo "Checked-out commit does not match ${RELEASE_VERSION}" >&2
+            exit 1
+          fi
+
+      - name: Configure production SSH access
+        shell: bash
+        env:
+          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
+          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
+          PRODUCTION_SSH_PRIVATE_KEY: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
+          PRODUCTION_SSH_KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+          PRODUCTION_SSH_PORT: ${{ vars.PRODUCTION_SSH_PORT }}
+        run: |
+          : "${PRODUCTION_HOST:?PRODUCTION_HOST is required}"
+          : "${PRODUCTION_USER:?PRODUCTION_USER is required}"
+          : "${PRODUCTION_SSH_PRIVATE_KEY:?PRODUCTION_SSH_PRIVATE_KEY is required}"
+          : "${PRODUCTION_SSH_KNOWN_HOSTS:?PRODUCTION_SSH_KNOWN_HOSTS is required}"
+          port="${PRODUCTION_SSH_PORT:-22}"
+          install -d -m 0700 "${HOME}/.ssh"
+          printf '%s\n' "${PRODUCTION_SSH_PRIVATE_KEY}" >"${HOME}/.ssh/id_ed25519"
+          printf '%s\n' "${PRODUCTION_SSH_KNOWN_HOSTS}" >"${HOME}/.ssh/known_hosts"
+          chmod 0600 "${HOME}/.ssh/id_ed25519" "${HOME}/.ssh/known_hosts"
+          {
+            echo "Host sentinelops-production"
+            printf '  HostName %s\n' "${PRODUCTION_HOST}"
+            printf '  User %s\n' "${PRODUCTION_USER}"
+            printf '  Port %s\n' "${port}"
+            echo "  IdentityFile ~/.ssh/id_ed25519"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } >"${HOME}/.ssh/config"
+          chmod 0600 "${HOME}/.ssh/config"
+
+      - name: Package deployment configuration
+        shell: bash
+        run: |
+          tar \
+            --create \
+            --gzip \
+            --file /tmp/sentinelops-deployment.tar.gz \
+            --directory infra \
+            production prometheus grafana alertmanager
+
+      - name: Transfer deployment package
+        shell: bash
+        run: |
+          release_directory="${DEPLOY_ROOT}/releases/${RELEASE_VERSION}"
+          ssh sentinelops-production bash -s -- "${release_directory}" <<'REMOTE'
+          set -Eeuo pipefail
+          mkdir -p "$1"
+          REMOTE
+          scp \
+            /tmp/sentinelops-deployment.tar.gz \
+            "sentinelops-production:${release_directory}/deployment.tar.gz"
+          ssh sentinelops-production bash -s -- "${release_directory}" <<'REMOTE'
+          set -Eeuo pipefail
+          tar -xzf "$1/deployment.tar.gz" -C "$1"
+          rm "$1/deployment.tar.gz"
+          REMOTE
+
+      - name: Deploy and verify release
+        shell: bash
+        run: |
+          release_directory="${DEPLOY_ROOT}/releases/${RELEASE_VERSION}"
+          ssh sentinelops-production bash -s -- \
+            "${DEPLOY_ROOT}" "${release_directory}" "${RELEASE_VERSION}" <<'REMOTE'
+          set -Eeuo pipefail
+          SENTINELOPS_ROOT="$1" bash "$2/production/deploy.sh" "$3"
+          REMOTE

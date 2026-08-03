@@ -10,9 +10,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
     UV_LINK_MODE=copy \
     UV_NO_DEV=1
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md alembic.ini ./
 RUN uv sync --frozen --no-install-project
 
+COPY migrations ./migrations
 COPY src ./src
 RUN uv sync --locked --no-editable
 

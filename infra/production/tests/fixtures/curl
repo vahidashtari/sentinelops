@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+printf '{"status":"ok","service":"sentinelops-api","version":"%s"}\n' \
+  "${FAKE_HEALTH_VERSION:?}"

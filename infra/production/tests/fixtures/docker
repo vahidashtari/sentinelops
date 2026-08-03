@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+printf 'API_IMAGE=%s WEB_IMAGE=%s docker %s\n' \
+  "${API_IMAGE:-}" "${WEB_IMAGE:-}" "$*" >>"${DOCKER_LOG:?}"
+
+if [[ "${1:-}" == compose && "${2:-}" == version ]]; then
+  echo "Docker Compose version v2.test"
+  exit 0
+fi
+
+if [[ "${1:-}" == image && "${2:-}" == inspect ]]; then
+  image="${*: -1}"
+  component=web
+  [[ "${image}" == *sentinelops-api* ]] && component=api
+  version=new
+  [[ "${image}" == *v9.8.7 ]] && version=v9.8.7
+  printf '%s@sha256:%s-%s\n' "${image}" "${component}" "${version}"
+fi

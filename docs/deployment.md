@@ -58,14 +58,23 @@ docker compose -f infra/compose.yaml up -d --build
 curl http://127.0.0.1:8080/api/health
 ```
 
-## Next deployment phase
+## Production deployment automation
 
-Container publishing is provider-independent. The next phase chooses a hosting
-target and adds:
+Production is one deployment composed of multiple isolated containers, not one
+container containing every process. Docker Compose creates the application,
+PostgreSQL, Redis, worker, scheduler, TLS gateway, and observability services
+with one command while retaining independent health checks, data volumes, and
+restart behavior.
 
-1. managed PostgreSQL and Redis connections;
-2. secret injection;
-3. an Alembic migration job that runs once per release;
-4. API, worker, scheduler, and web service rollout;
-5. post-deploy health verification;
-6. rollback to the previous immutable image digest.
+The provider-neutral package in `infra/production` targets a single Docker host.
+It generates secrets on the server, runs Alembic migrations once per release,
+pins application images to registry digests, verifies the public health endpoint,
+and rolls application containers back to the previous digests on failure.
+
+The `Production Deployment` workflow transfers this package over SSH. It uses a
+protected GitHub `production` environment, serializes deployments, and can run
+manually or after a GitHub Release is published. Automatic release deployments
+remain disabled until the server, DNS, and environment secrets are configured.
+
+See [`infra/production/README.md`](../infra/production/README.md) for the server
+contract and setup instructions.
