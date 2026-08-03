@@ -62,6 +62,8 @@ jobs:
         run: |
           docker compose -f infra/compose.yaml config --quiet
           jq empty infra/grafana/dashboards/api-overview.json
+          docker compose -f infra/compose.yaml run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+          docker compose -f infra/compose.yaml run --rm --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/tests/api-alerts.test.yml
 
       - name: Lint API
         run: uv run ruff check .

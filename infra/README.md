@@ -71,6 +71,20 @@ Prometheus scrapes the API's `/metrics` endpoint every five seconds and retains
 local data for seven days. Its configuration is stored in
 `infra/prometheus/prometheus.yml`.
 
+Prometheus also evaluates three API alerts:
+
+- `SentinelOpsApiDown` when the API cannot be scraped for one minute
+- `SentinelOpsApiHighErrorRate` when more than 5% of meaningful traffic returns
+  a `5xx` response for five minutes
+- `SentinelOpsApiHighLatency` when p95 request latency remains above one second
+  for five minutes
+
+The traffic floor on the rate and latency alerts avoids noisy alerts when only
+a handful of requests are present. View pending and firing alerts at
+<http://127.0.0.1:9090/alerts>. These rules detect failures locally; delivering
+notifications to email or chat requires Alertmanager, which is intentionally a
+separate deployment step.
+
 Grafana provisions the Prometheus datasource and the **SentinelOps API
 Overview** dashboard at startup. No browser setup is required. Anonymous users
 have view-only local access, and automatic suggested-plugin downloads are
@@ -91,6 +105,7 @@ Validate the Prometheus configuration inside the running container:
 
 ```bash
 docker compose -f infra/compose.yaml exec prometheus promtool check config /etc/prometheus/prometheus.yml
+docker compose -f infra/compose.yaml exec prometheus promtool test rules /etc/prometheus/tests/api-alerts.test.yml
 ```
 
 Prometheus and Grafana data use named volumes, so `docker compose down` keeps
