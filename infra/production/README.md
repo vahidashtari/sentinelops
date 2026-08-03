@@ -26,7 +26,7 @@ obtains and renews TLS certificates automatically when `SITE_ADDRESS` uses
 
 ## Automated releases
 
-The `Production Deployment` GitHub Actions workflow packages this directory and
+The `Production Deployment (SSH)` GitHub Actions workflow packages this directory and
 the monitoring configuration, transfers it over SSH, and runs `deploy.sh`.
 The script:
 
@@ -56,9 +56,9 @@ Optional environment variable:
 Repository or environment variables:
 
 - `PRODUCTION_URL` for the full GitHub deployment URL
-- `PRODUCTION_ENABLED=true` to deploy newly published GitHub Releases
+- `SSH_PRODUCTION_ENABLED=true` to deploy newly published GitHub Releases
 
-Until `PRODUCTION_ENABLED` is set, release-triggered deployments are skipped.
+Until `SSH_PRODUCTION_ENABLED` is set, release-triggered deployments are skipped.
 The workflow can still be started manually with an existing semantic release
 tag.
 

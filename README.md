@@ -53,6 +53,7 @@ The detailed scope and acceptance criteria are in
 - Database: PostgreSQL with SQLAlchemy and Alembic
 - Background jobs: Celery Beat, Celery workers, and Redis
 - Local infrastructure: Docker Compose
+- Production platform: self-hosted Coolify
 - Container registry: GitHub Container Registry
 - Observability: OpenTelemetry, Prometheus, Alertmanager, and Grafana
 

@@ -1,0 +1,132 @@
+name: Production Deployment (Coolify)
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/deploy-coolify.yml
+      - infra/alertmanager/**
+      - infra/coolify/**
+      - infra/grafana/**
+      - infra/prometheus/**
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release tag to deploy, for example v0.5.0
+        required: true
+        type: string
+
+concurrency:
+  group: production-coolify-deployment
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Coolify deployment package
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate scripts and Compose model
+        shell: bash
+        env:
+          API_IMAGE: ghcr.io/vahidashtari/sentinelops-api:v0.5.0
+          CELERY_BROKER_URL: redis://redis.example.internal:6379/0
+          DATABASE_URL: postgresql+psycopg://sentinelops:validation@postgres.example.internal:5432/sentinelops
+          GRAFANA_ADMIN_PASSWORD: validation-only
+          WEB_IMAGE: ghcr.io/vahidashtari/sentinelops-web:v0.5.0
+        run: |
+          bash -n \
+            infra/coolify/deploy.sh \
+            infra/coolify/tests/deploy-smoke.sh \
+            infra/coolify/tests/fixtures/curl
+          shellcheck \
+            infra/coolify/deploy.sh \
+            infra/coolify/tests/deploy-smoke.sh \
+            infra/coolify/tests/fixtures/curl
+          infra/coolify/tests/deploy-smoke.sh
+          sed '/^[[:space:]]*exclude_from_hc:/d' \
+            infra/coolify/compose.yaml >/tmp/coolify-compose.yaml
+          docker compose -f /tmp/coolify-compose.yaml config --quiet
+
+  deploy:
+    name: Deploy production through Coolify
+    if: github.event_name == 'workflow_dispatch' || vars.COOLIFY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      RELEASE_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
+    steps:
+      - name: Check out release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
+
+      - name: Validate release
+        shell: bash
+        run: |
+          if [[ ! "${RELEASE_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release version must match vMAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-list -n 1 "${RELEASE_VERSION}")" ]]; then
+            echo "Checked-out commit does not match ${RELEASE_VERSION}" >&2
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Resolve immutable release images
+        id: images
+        shell: bash
+        run: |
+          resolve_digest() {
+            local image="$1"
+            local digest=""
+
+            for attempt in {1..12}; do
+              if digest="$(
+                docker buildx imagetools inspect "${image}" \
+                  --format '{{json .Manifest.Digest}}' 2>/dev/null | jq -r .
+              )" && [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+                printf '%s\n' "${digest}"
+                return 0
+              fi
+              echo "Waiting for ${image} to be available (attempt ${attempt}/12)" >&2
+              sleep 15
+            done
+
+            echo "Could not resolve an immutable digest for ${image}" >&2
+            return 1
+          }
+
+          api_tag="ghcr.io/vahidashtari/sentinelops-api:${RELEASE_VERSION}"
+          web_tag="ghcr.io/vahidashtari/sentinelops-web:${RELEASE_VERSION}"
+          api_digest="$(resolve_digest "${api_tag}")"
+          web_digest="$(resolve_digest "${web_tag}")"
+          echo "api_image=${api_tag}@${api_digest}" >>"${GITHUB_OUTPUT}"
+          echo "web_image=${web_tag}@${web_digest}" >>"${GITHUB_OUTPUT}"
+
+      - name: Deploy and verify release
+        shell: bash
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api_image }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_API_URL: ${{ vars.COOLIFY_API_URL }}
+          COOLIFY_RESOURCE_UUID: ${{ vars.COOLIFY_RESOURCE_UUID }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          WEB_IMAGE: ${{ steps.images.outputs.web_image }}
+        run: infra/coolify/deploy.sh "${RELEASE_VERSION}"

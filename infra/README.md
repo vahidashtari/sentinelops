@@ -3,6 +3,10 @@
 Infrastructure is introduced incrementally so every dependency has a clear
 purpose.
 
+Production runs on the self-hosted Coolify target documented in
+[`infra/coolify/README.md`](coolify/README.md). The Compose stack in this file is
+for local development and verification.
+
 ## PostgreSQL
 
 The local database runs from the official PostgreSQL 18 Docker image.

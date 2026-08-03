@@ -61,20 +61,40 @@ curl http://127.0.0.1:8080/api/health
 ## Production deployment automation
 
 Production is one deployment composed of multiple isolated containers, not one
-container containing every process. Docker Compose creates the application,
-PostgreSQL, Redis, worker, scheduler, TLS gateway, and observability services
-with one command while retaining independent health checks, data volumes, and
-restart behavior.
+container containing every process. Coolify coordinates those containers while
+retaining independent health checks, data volumes, and restart behavior.
+
+## Primary target: Coolify
+
+The primary target is the existing Coolify installation serving
+`sentinelops.vahidashtari.dev`. Coolify owns public routing and TLS. PostgreSQL
+and Redis are standalone Coolify resources, while one Compose application runs
+the API, web, migration, worker, scheduler, Prometheus, Alertmanager, and Grafana
+services.
+
+The `Production Deployment (Coolify)` workflow selects existing release images
+by immutable registry digest, updates the application through the Coolify API,
+waits for the deployment, and verifies the public health endpoint. If deployment
+or verification fails, it restores the previous image references and triggers a
+rollback deployment. Release-triggered deployment remains disabled until
+`COOLIFY_ENABLED=true` is configured in the protected GitHub `production`
+environment.
+
+See [`infra/coolify/README.md`](../infra/coolify/README.md) for the Coolify setup,
+database backup, domain, and GitHub environment contract.
+
+## Fallback target: standalone Docker host
 
 The provider-neutral package in `infra/production` targets a single Docker host.
 It generates secrets on the server, runs Alembic migrations once per release,
 pins application images to registry digests, verifies the public health endpoint,
 and rolls application containers back to the previous digests on failure.
 
-The `Production Deployment` workflow transfers this package over SSH. It uses a
+The `Production Deployment (SSH)` workflow transfers this package over SSH. It uses a
 protected GitHub `production` environment, serializes deployments, and can run
 manually or after a GitHub Release is published. Automatic release deployments
 remain disabled until the server, DNS, and environment secrets are configured.
 
-See [`infra/production/README.md`](../infra/production/README.md) for the server
+This fallback stays disabled unless `SSH_PRODUCTION_ENABLED=true` is set. See
+[`infra/production/README.md`](../infra/production/README.md) for the server
 contract and setup instructions.
