@@ -46,8 +46,8 @@ Set the required environment variables before the first deployment:
 - `GRAFANA_ADMIN_PASSWORD`: a unique generated password.
 
 The image values must use the form
-`ghcr.io/vahidashtari/sentinelops-api:v0.5.0@sha256:...` and its matching web
-image. The GitHub workflow updates only these two values on future releases.
+`ghcr.io/vahidashtari/sentinelops-api:vX.Y.Z@sha256:<digest>` and its matching
+web image. The GitHub workflow updates only these two values on future releases.
 
 Assign `https://sentinelops.vahidashtari.dev:8080` to the `web` service. The
 `:8080` tells the Coolify proxy which container port to use; visitors still use
