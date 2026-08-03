@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+method=GET
+payload=""
+url=""
+arguments=("$@")
+
+for ((index = 0; index < ${#arguments[@]}; index += 1)); do
+  case "${arguments[index]}" in
+    --request)
+      index=$((index + 1))
+      method="${arguments[index]}"
+      ;;
+    --data)
+      index=$((index + 1))
+      payload="${arguments[index]}"
+      ;;
+    http://* | https://*)
+      url="${arguments[index]}"
+      ;;
+  esac
+done
+
+printf '%s %s %s\n' "${method}" "${url}" "${payload}" >>"${FAKE_CURL_LOG:?}"
+
+if [[ "${url}" == */api/health ]]; then
+  printf '{"status":"ok","service":"sentinelops-api","version":"%s"}\n' \
+    "${FAKE_HEALTH_VERSION:?}"
+  exit 0
+fi
+
+state_file="${FAKE_COOLIFY_STATE:?}"
+case "${method} ${url}" in
+  "GET "*/api/v1/applications/*/envs)
+    jq '[
+      {
+        key: "API_IMAGE",
+        value: .API_IMAGE,
+        real_value: .API_IMAGE,
+        is_preview: false
+      },
+      {
+        key: "WEB_IMAGE",
+        value: .WEB_IMAGE,
+        real_value: .WEB_IMAGE,
+        is_preview: false
+      }
+    ]' "${state_file}"
+    ;;
+  "PATCH "*/api/v1/applications/*/envs/bulk)
+    temporary_state="${state_file}.tmp"
+    jq \
+      --arg api_image "$(jq -r '.data[] | select(.key == "API_IMAGE") | .value' <<<"${payload}")" \
+      --arg web_image "$(jq -r '.data[] | select(.key == "WEB_IMAGE") | .value' <<<"${payload}")" \
+      '.API_IMAGE = $api_image | .WEB_IMAGE = $web_image' \
+      "${state_file}" >"${temporary_state}"
+    mv "${temporary_state}" "${state_file}"
+    printf '[]\n'
+    ;;
+  "POST "*/api/v1/deploy)
+    temporary_state="${state_file}.tmp"
+    deployment_number="$(jq -r '.deployments + 1' "${state_file}")"
+    jq \
+      --argjson deployments "${deployment_number}" \
+      '.deployments = $deployments' \
+      "${state_file}" >"${temporary_state}"
+    mv "${temporary_state}" "${state_file}"
+    printf '{"deployments":[{"deployment_uuid":"deployment-%s"}]}\n' \
+      "${deployment_number}"
+    ;;
+  "GET "*/api/v1/deployments/*)
+    printf '{"status":"finished"}\n'
+    ;;
+  *)
+    echo "fake curl: unexpected request ${method} ${url}" >&2
+    exit 1
+    ;;
+esac
