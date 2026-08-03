@@ -9,7 +9,7 @@ from sentinelops_api.observability import ApiMetrics, HttpMetricsMiddleware
 from sentinelops_api.routers import incident_router, service_router
 from sentinelops_api.schemas import HealthResponse
 
-API_VERSION = "0.2.0"
+API_VERSION = "0.3.0"
 
 
 @asynccontextmanager
