@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from sentinelops_api.config import get_settings
 from sentinelops_api.monitoring.client import create_http_client
+from sentinelops_api.observability import ApiMetrics, HttpMetricsMiddleware
 from sentinelops_api.routers import incident_router, service_router
 from sentinelops_api.schemas import HealthResponse
 
@@ -28,6 +29,8 @@ def create_app() -> FastAPI:
         version=API_VERSION,
         lifespan=lifespan,
     )
+    metrics = ApiMetrics(version=API_VERSION)
+    application.add_middleware(HttpMetricsMiddleware, metrics=metrics)
     application.include_router(incident_router)
     application.include_router(service_router)
 
@@ -43,6 +46,14 @@ def create_app() -> FastAPI:
             service="sentinelops-api",
             version=API_VERSION,
         )
+
+    @application.get(
+        "/metrics",
+        include_in_schema=False,
+        summary="Expose Prometheus metrics",
+    )
+    def prometheus_metrics():
+        return metrics.response()
 
     return application
 

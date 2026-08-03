@@ -71,6 +71,19 @@ The React client uses hash-based routes for overview, service history, and
 incidents. This keeps deep links compatible with static hosting while the API
 remains the owner of monitoring and incident state.
 
+### API observability
+
+Each API process owns an isolated Prometheus registry. A lightweight ASGI
+middleware records completed request counts, duration histograms, and in-flight
+request gauges. Metrics use route templates rather than concrete resource IDs,
+which prevents unbounded label cardinality. The scrape endpoint excludes itself
+so Prometheus polling does not distort application traffic.
+
+In-memory metrics describe only the API process that exposes them. Celery worker
+and scheduler telemetry must be exported from those processes or sent through
+an OpenTelemetry Collector; the API cannot reliably report another process's
+memory-only counters.
+
 ### Redis
 
 - Brokers background jobs between the API or scheduler and Celery workers.
@@ -171,4 +184,6 @@ connection.
 6. Implement incident rules and tests.
 7. Add dashboard-ready service overview and check-history APIs.
 8. Build the React dashboard with overview, history, and incident views.
-9. Add observability and deployment automation.
+9. Expose bounded-cardinality API metrics.
+10. Scrape and visualize system metrics with Prometheus and Grafana.
+11. Add deployment automation.
